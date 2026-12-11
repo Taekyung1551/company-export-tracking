@@ -1,13 +1,14 @@
 {
  "id": "medytox",
  "company": "메디톡스",
- "product": "HS 300249 (2022년 HS 개정으로 신설)",
+ "product": "HS 300249 (보툴리눔 톡신 등 · 톡신 세부코드 3002.49.1000 포함). 2022년 HS 개정으로 신설",
  "hs6": "300249",
  "sido_cd": "43",
  "region": "충청북도 청주시",
  "region_short": "청주",
  "start_year": 2022,
- "updated_at": "2026-12-11 11:57 KST",
+ "product_name": "보툴리눔 톡신",
+ "updated_at": "2026-12-11 12:11 KST",
  "latest_month": "2026-10",
  "unit": "USD (수출 FOB, 지역 데이터는 천 달러 단위 반올림)",
  "region_monthly": {

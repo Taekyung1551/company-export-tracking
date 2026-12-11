@@ -1,6 +1,6 @@
 {
  "id": "samyang-sauce",
- "company": "삼양식품 소스",
+ "company": "삼양식품",
  "product": "기타 소스 (HS 210390)",
  "hs6": "210390",
  "region": "원주·밀양·익산 합계",
@@ -23,7 +23,8 @@
    "short": "익산"
   }
  ],
- "updated_at": "2026-12-11 11:59 KST",
+ "product_name": "소스",
+ "updated_at": "2026-12-11 12:15 KST",
  "latest_month": "2026-10",
  "unit": "USD (수출 FOB, 지역 데이터는 천 달러 단위 반올림)",
  "region_monthly": {
