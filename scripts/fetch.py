@@ -62,10 +62,11 @@ def ym_key(s):  # '2026.01' -> '2026-01'
 
 
 def fetch_tracker(t, last_ym):
-    region, national = {}, {}
+    region, national, sgg_months = {}, {}, set()
     for s, e in periods(t["start_year"], last_ym):
         print(f"[{t['id']}] {s}~{e}")
         for it in call(SGG_URL, {"strtYymm": s, "endYymm": e, "HsSgn": t["hs6"], "sidoCd": t["sido_cd"]}):
+            sgg_months.add(ym_key(it.findtext("priodTitle") or ""))
             if (it.findtext("sggNm") or "").strip() == t["region"]:
                 region[ym_key(it.findtext("priodTitle"))] = round(num(it.findtext("expUsdAmt")) * 1000)
         for it in call(NITEM_URL, {"strtYymm": s, "endYymm": e, "hsSgn": t["hs6"]}):
@@ -73,7 +74,9 @@ def fetch_tracker(t, last_ym):
             if p == "총계" or "." not in p:
                 continue
             national[ym_key(p)] = national.get(ym_key(p), 0) + round(num(it.findtext("expDlr")))
-    return region, national
+    # 두 API의 공표 시점이 다를 수 있어(전국이 먼저 나오는 경우) 둘 다 있는 월까지만 사용
+    latest = min(max(sgg_months, default=""), max(national, default="")) or None
+    return region, national, latest
 
 
 def main():
@@ -88,9 +91,8 @@ def main():
     (ROOT / "docs" / "data").mkdir(parents=True, exist_ok=True)
     index = []
     for t in trackers:
-        region, national = fetch_tracker(t, last_ym)
+        region, national, latest = fetch_tracker(t, last_ym)
         months = sorted(set(region) | set(national))
-        latest = max((m for m in national if national[m] > 0), default=None)
         out = {
             **t,
             "updated_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST"),
