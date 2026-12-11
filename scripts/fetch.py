@@ -70,8 +70,11 @@ def fetch_tracker(t, last_ym):
         print(f"  SGG rows={len(sgg_items)} months={got[0] if got else '-'}~{got[-1] if got else '-'} ({len(got)})")
         for it in sgg_items:
             sgg_months.add(ym_key(it.findtext("priodTitle") or ""))
-            if (it.findtext("sggNm") or "").strip() == t["region"]:
-                region[ym_key(it.findtext("priodTitle"))] = round(num(it.findtext("expUsdAmt")) * 1000)
+            nm = (it.findtext("sggNm") or "").strip()
+            # 시 아래 행정구로 나뉘어 나오는 경우(예: '○○시 ○○구')도 합산
+            if nm == t["region"] or nm.startswith(t["region"] + " "):
+                k = ym_key(it.findtext("priodTitle"))
+                region[k] = region.get(k, 0) + round(num(it.findtext("expUsdAmt")) * 1000)
         for it in call(NITEM_URL, {"strtYymm": s, "endYymm": e, "hsSgn": t["hs6"]}):
             p = it.findtext("year") or ""
             if p == "총계" or "." not in p:

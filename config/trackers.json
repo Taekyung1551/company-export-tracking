@@ -28,5 +28,15 @@
     "region": "충청북도 청주시",
     "region_short": "청주",
     "start_year": 2022
+  },
+  {
+    "id": "daewoong",
+    "company": "대웅제약",
+    "product": "HS 300249 (2022년 HS 개정으로 신설)",
+    "hs6": "300249",
+    "sido_cd": "41",
+    "region": "경기도 화성시",
+    "region_short": "화성",
+    "start_year": 2022
   }
 ]
