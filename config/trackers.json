@@ -8,5 +8,15 @@
     "region": "서울특별시 강남구",
     "region_short": "강남",
     "start_year": 2018
+  },
+  {
+    "id": "hs300249-chuncheon",
+    "company": "HS 300249",
+    "product": "HS 300249 (기타 독소·배양체 등, HS2022 신설 코드)",
+    "hs6": "300249",
+    "sido_cd": "51",
+    "region": "강원특별자치도 춘천시",
+    "region_short": "춘천",
+    "start_year": 2022
   }
 ]
