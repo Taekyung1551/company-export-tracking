@@ -18,5 +18,15 @@
     "region": "강원특별자치도 춘천시",
     "region_short": "춘천",
     "start_year": 2022
+  },
+  {
+    "id": "medytox",
+    "company": "메디톡스",
+    "product": "HS 300249 (2022년 HS 개정으로 신설)",
+    "hs6": "300249",
+    "sido_cd": "43",
+    "region": "충청북도 청주시",
+    "region_short": "청주",
+    "start_year": 2022
   }
 ]
