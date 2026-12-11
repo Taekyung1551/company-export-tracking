@@ -69,5 +69,37 @@
       }
     ],
     "product_name": "소스"
+  },
+  {
+    "id": "samyang-ramen",
+    "company": "삼양식품",
+    "product_name": "라면",
+    "product": "라면 등 인스턴트 면 (HS 190230)",
+    "hs6": "190230",
+    "region": "원주·밀양·익산·용산 합계",
+    "region_short": "원주+밀양+익산+용산",
+    "start_year": 2022,
+    "regions": [
+      {
+        "sido_cd": "51",
+        "region": "강원특별자치도 원주시",
+        "short": "원주"
+      },
+      {
+        "sido_cd": "48",
+        "region": "경상남도 밀양시",
+        "short": "밀양"
+      },
+      {
+        "sido_cd": "52",
+        "region": "전북특별자치도 익산시",
+        "short": "익산"
+      },
+      {
+        "sido_cd": "11",
+        "region": "서울특별시 용산구",
+        "short": "용산"
+      }
+    ]
   }
 ]
