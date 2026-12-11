@@ -101,5 +101,27 @@
         "short": "용산"
       }
     ]
+  },
+  {
+    "id": "nongshim-ramen",
+    "company": "농심",
+    "product_name": "라면",
+    "product": "라면 등 인스턴트 면 (HS 190230)",
+    "hs6": "190230",
+    "region": "부산 강서·구미 합계",
+    "region_short": "부산강서+구미",
+    "start_year": 2022,
+    "regions": [
+      {
+        "sido_cd": "26",
+        "region": "부산광역시 강서구",
+        "short": "부산강서"
+      },
+      {
+        "sido_cd": "47",
+        "region": "경상북도 구미시",
+        "short": "구미"
+      }
+    ]
   }
 ]
