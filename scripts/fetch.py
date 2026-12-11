@@ -95,6 +95,18 @@ def main():
     index = []
     for t in trackers:
         region, national, latest = fetch_tracker(t, last_ym)
+        path = ROOT / "docs" / "data" / f"{t['id']}.json"
+        # API가 간헐적으로 최근 월을 빠뜨려 응답하는 경우가 있어, 이전 저장분보다 최신월이 후퇴하면 이전 값으로 보완
+        if path.exists():
+            old = json.loads(path.read_text(encoding="utf-8"))
+            old_latest = old.get("latest_month")
+            if old_latest and (latest is None or latest < old_latest):
+                print(f"[{t['id']}] latest {latest} < saved {old_latest}: 누락 월은 이전 값 유지")
+                for m, v in old.get("region_monthly", {}).items():
+                    region.setdefault(m, v)
+                for m, v in old.get("national_monthly", {}).items():
+                    national.setdefault(m, v)
+                latest = old_latest
         months = sorted(set(region) | set(national))
         out = {
             **t,
@@ -104,7 +116,6 @@ def main():
             "region_monthly": {m: region.get(m, 0) for m in months if m <= (latest or m)},
             "national_monthly": {m: national.get(m, 0) for m in months if m <= (latest or m)},
         }
-        path = ROOT / "docs" / "data" / f"{t['id']}.json"
         path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
         index.append({k: t[k] for k in ("id", "company", "product", "region", "region_short", "hs6")} | {"latest_month": latest})
         print(f"[{t['id']}] saved, latest={latest}")
