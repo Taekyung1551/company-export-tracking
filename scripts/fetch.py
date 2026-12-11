@@ -62,7 +62,7 @@ def ym_key(s):  # '2026.01' -> '2026-01'
 
 
 def fetch_tracker(t, last_ym):
-    region, national, sgg_months = {}, {}, set()
+    region, national, sgg_months, by_country, names = {}, {}, set(), {}, {}
     for s, e in periods(t["start_year"], last_ym):
         print(f"[{t['id']}] {s}~{e}")
         sgg_items = call(SGG_URL, {"strtYymm": s, "endYymm": e, "HsSgn": t["hs6"], "sidoCd": t["sido_cd"]})
@@ -76,10 +76,16 @@ def fetch_tracker(t, last_ym):
             p = it.findtext("year") or ""
             if p == "총계" or "." not in p:
                 continue
-            national[ym_key(p)] = national.get(ym_key(p), 0) + round(num(it.findtext("expDlr")))
+            v = round(num(it.findtext("expDlr")))
+            national[ym_key(p)] = national.get(ym_key(p), 0) + v
+            cc = (it.findtext("statCd") or "").strip()
+            if cc and cc != "-" and v:
+                names[cc] = (it.findtext("statCdCntnKor1") or cc).strip()
+                c = by_country.setdefault(cc, {})
+                c[ym_key(p)] = c.get(ym_key(p), 0) + v
     # 두 API의 공표 시점이 다를 수 있어(전국이 먼저 나오는 경우) 둘 다 있는 월까지만 사용
     latest = min(max(sgg_months, default=""), max(national, default="")) or None
-    return region, national, latest
+    return region, national, latest, by_country, names
 
 
 def main():
@@ -94,7 +100,7 @@ def main():
     (ROOT / "docs" / "data").mkdir(parents=True, exist_ok=True)
     index = []
     for t in trackers:
-        region, national, latest = fetch_tracker(t, last_ym)
+        region, national, latest, by_country, names = fetch_tracker(t, last_ym)
         path = ROOT / "docs" / "data" / f"{t['id']}.json"
         # API가 간헐적으로 최근 월을 빠뜨려 응답하는 경우가 있어, 이전 저장분보다 최신월이 후퇴하면 이전 값으로 보완
         if path.exists():
@@ -106,6 +112,10 @@ def main():
                     region.setdefault(m, v)
                 for m, v in old.get("national_monthly", {}).items():
                     national.setdefault(m, v)
+                for cc, o in old.get("national_by_country", {}).items():
+                    names.setdefault(cc, o.get("name", cc))
+                    for m, v in o.get("monthly", {}).items():
+                        by_country.setdefault(cc, {}).setdefault(m, v)
                 latest = old_latest
         months = sorted(set(region) | set(national))
         out = {
@@ -115,6 +125,12 @@ def main():
             "unit": "USD (수출 FOB, 지역 데이터는 천 달러 단위 반올림)",
             "region_monthly": {m: region.get(m, 0) for m in months if m <= (latest or m)},
             "national_monthly": {m: national.get(m, 0) for m in months if m <= (latest or m)},
+            # 전국(HS 6단위) 국가별 수출. 관세청 API에 시군구×국가 조합은 없음
+            "national_by_country": {
+                cc: {"name": names.get(cc, cc),
+                     "monthly": {m: v for m, v in sorted(mv.items()) if m <= (latest or m)}}
+                for cc, mv in sorted(by_country.items(), key=lambda kv: -sum(kv[1].values()))
+            },
         }
         path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
         index.append({k: t[k] for k in ("id", "company", "product", "region", "region_short", "hs6")} | {"latest_month": latest})

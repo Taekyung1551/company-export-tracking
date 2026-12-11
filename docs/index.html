@@ -77,6 +77,44 @@ function byYear(monthly) {
   return out;
 }
 
+function countryView(d) {
+  const nat = byYear(d.national_monthly);
+  const years = Object.keys(nat).map(Number).sort();
+  const [ly, lm] = d.latest_month.split("-").map(Number);
+  const sum = (o, upto) => Object.entries(o || {}).filter(([m]) => +m <= upto).reduce((a, [, v]) => a + v, 0);
+  const natYtd = sum(nat[ly], lm);
+  const rows = Object.entries(d.national_by_country || {}).map(([cc, c]) => {
+    const by = byYear(c.monthly);
+    const cur = sum(by[ly], lm), prev = sum(by[ly - 1], lm);
+    return { cc, name: c.name, by, cur, prev, yoy: prev ? cur / prev - 1 : null, share: natYtd ? cur / natYtd : null };
+  }).sort((a, b) => b.cur - a.cur);
+  const top = rows.slice(0, 20);
+  const yoyCell = v => v == null ? "<td></td>" : `<td style="color:${v >= 0 ? "#1a7f37" : "#c0392b"}">${v >= 0 ? "+" : ""}${Math.round(v * 100)}%</td>`;
+
+  let h = `<div class="meta">전국 HS ${d.hs6} 국가별 수출 (관세청 API는 시군구×국가 조합을 제공하지 않아 전국 기준). ${ly} ${lm}M 기준 상위 20개국.</div>`;
+  h += `<div class="wrap"><table><thead><tr><th class="lbl">국가</th>${years.map(y => `<th>${y}</th>`).join("")}` +
+       `<th>${ly - 1} ${lm}M</th><th>${ly} ${lm}M</th><th>YoY</th><th>비중</th></tr></thead><tbody>`;
+  for (const r of top) {
+    h += `<tr><td class="lbl"><a href="#" data-cc="${r.cc}">${r.name}</a></td>` +
+         years.map(y => `<td>${fmt(sum(r.by[y], 12))}</td>`).join("") +
+         `<td>${fmt(r.prev)}</td><td><b>${fmt(r.cur)}</b></td>${yoyCell(r.yoy)}<td>${pct(r.share)}</td></tr>`;
+  }
+  const rest = rows.slice(20);
+  const restBy = y => rest.reduce((a, r) => a + sum(r.by[y], 12), 0);
+  const rc = rest.reduce((a, r) => a + r.cur, 0), rp = rest.reduce((a, r) => a + r.prev, 0);
+  h += `<tr><td class="lbl">기타 ${rest.length}개국</td>${years.map(y => `<td>${fmt(restBy(y))}</td>`).join("")}<td>${fmt(rp)}</td><td>${fmt(rc)}</td>${yoyCell(rp ? rc / rp - 1 : null)}<td>${pct(rc / natYtd)}</td></tr>`;
+  const np = sum(nat[ly - 1], lm);
+  h += `<tr class="sum"><td class="lbl">전국 합계</td>${years.map(y => `<td>${fmt(sum(nat[y], 12))}</td>`).join("")}<td>${fmt(np)}</td><td>${fmt(natYtd)}</td>${yoyCell(np ? natYtd / np - 1 : null)}<td>100%</td></tr>`;
+  h += `</tbody></table></div>`;
+  h += `<div style="margin:16px 0 8px">국가별 월별: <select id="ccSel">${rows.map(r => `<option value="${r.cc}">${r.name}</option>`).join("")}</select></div><div id="ccTbl"></div>`;
+  return h;
+}
+
+function countryMonthly(d, cc) {
+  const c = d.national_by_country[cc];
+  return table({ ...d, region_monthly: c.monthly, region_short: c.name }, "country");
+}
+
 function table(d, mode) {
   const reg = byYear(mode === "national" ? d.national_monthly : d.region_monthly);
   const nat = byYear(d.national_monthly);
@@ -84,6 +122,7 @@ function table(d, mode) {
   const [ly, lm] = d.latest_month.split("-").map(Number);
   const sum = (o, upto) => Object.entries(o || {}).filter(([m]) => +m <= upto).reduce((a, [, v]) => a + v, 0);
   const label = mode === "national" ? "전국" : d.region_short;
+  const natLabel = mode === "country" ? "전국 대비" : "%" + label;
 
   let h = `<div class="wrap"><table><thead><tr><th class="lbl">$</th>${years.map(y => `<th>${y}</th>`).join("")}</tr></thead><tbody>`;
   for (let m = 1; m <= 12; m++) {
@@ -99,7 +138,7 @@ function table(d, mode) {
   h += `<tr class="ytd"><td class="lbl">${lm}M</td>${years.map(y => `<td>${fmt(sum(reg[y], lm))}</td>`).join("")}</tr>`;
   if (mode !== "national") {
     h += `<tr><td class="lbl">전국</td>${years.map(y => `<td>${fmt(sum(nat[y], 12))}</td>`).join("")}</tr>`;
-    h += `<tr><td class="lbl">%${label}</td>${years.map(y => `<td>${pct(sum(reg[y], 12) / sum(nat[y], 12))}</td>`).join("")}</tr>`;
+    h += `<tr><td class="lbl">${natLabel}</td>${years.map(y => `<td>${pct(sum(reg[y], 12) / sum(nat[y], 12))}</td>`).join("")}</tr>`;
   }
   h += `</tbody></table></div>`;
   return h;
@@ -111,14 +150,24 @@ async function show(id) {
   main.innerHTML = `
     <div class="title"><mark>${d.company} -${d.region.replace("특별시","").replace("광역시","")}</mark></div>
     <div class="meta">HS ${d.hs6} · ${d.product} · 최신 ${d.latest_month} · 업데이트 ${d.updated_at}</div>
-    <div class="tabs"><button data-m="region" class="on">${d.region_short}</button><button data-m="national">전국</button></div>
+    <div class="tabs"><button data-m="region" class="on">${d.region_short}</button><button data-m="national">전국</button><button data-m="country">국가별 (전국)</button></div>
     <div id="tbl"></div>
-    <div class="charts">
+    <div class="charts" id="chartsBox">
       <div class="card"><h3>월별 수출 (${d.region_short}) · 최근 3개년</h3><canvas id="c1" height="90"></canvas></div>
       <div class="card"><h3>연간 ${d.region_short} 수출 vs 전국 비중</h3><canvas id="c2" height="80"></canvas></div>
     </div>`;
   const tbl = main.querySelector("#tbl");
-  const render = m => { tbl.innerHTML = table(d, m); main.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.m === m)); };
+  const render = m => {
+    main.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+    main.querySelector("#chartsBox").style.display = m === "country" ? "none" : "";
+    if (m !== "country") { tbl.innerHTML = table(d, m); return; }
+    tbl.innerHTML = countryView(d);
+    const sel = tbl.querySelector("#ccSel"), box = tbl.querySelector("#ccTbl");
+    const pick = cc => { sel.value = cc; box.innerHTML = countryMonthly(d, cc); };
+    sel.onchange = () => pick(sel.value);
+    tbl.querySelectorAll("a[data-cc]").forEach(a => a.onclick = e => { e.preventDefault(); pick(a.dataset.cc); box.scrollIntoView({behavior: "smooth"}); });
+    pick(sel.value);
+  };
   main.querySelectorAll(".tabs button").forEach(b => b.onclick = () => render(b.dataset.m));
   render("region");
 
