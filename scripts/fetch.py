@@ -85,6 +85,7 @@ def main():
     prev = today.replace(day=1) - dt.timedelta(days=1)
     last_ym = prev.year * 100 + prev.month
 
+    (ROOT / "docs" / "data").mkdir(parents=True, exist_ok=True)
     index = []
     for t in trackers:
         region, national = fetch_tracker(t, last_ym)
