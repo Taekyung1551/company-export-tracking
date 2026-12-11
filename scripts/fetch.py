@@ -157,7 +157,7 @@ def main():
             },
         }
         path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-        index.append({k: t[k] for k in ("id", "company", "product", "region", "region_short", "hs6")} | {"latest_month": latest})
+        index.append({k: t.get(k, "") for k in ("id", "company", "product", "product_name", "region", "region_short", "hs6")} | {"latest_month": latest})
         print(f"[{t['id']}] saved, latest={latest}")
 
     (ROOT / "docs" / "data" / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -60,7 +60,7 @@ async function load() {
   const nav = document.getElementById("nav");
   idx.forEach((t, i) => {
     const b = document.createElement("button");
-    b.textContent = `${t.company} · ${t.region_short}`;
+    b.textContent = `${t.region_short} (${t.company}) ${t.hs6} (${t.product_name || t.product})`;
     b.onclick = () => { [...nav.children].forEach(x => x.classList.remove("on")); b.classList.add("on"); show(t.id); };
     nav.appendChild(b);
     if (i === 0) b.click();

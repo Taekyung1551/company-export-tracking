@@ -7,41 +7,45 @@
     "sido_cd": "11",
     "region": "서울특별시 강남구",
     "region_short": "강남",
-    "start_year": 2018
+    "start_year": 2018,
+    "product_name": "체성분분석기"
   },
   {
     "id": "hs300249-chuncheon",
-    "company": "HS 300249",
-    "product": "HS 300249 (2022년 HS 개정으로 신설)",
+    "company": "휴젤",
+    "product": "HS 300249 (보툴리눔 톡신 등 · 톡신 세부코드 3002.49.1000 포함). 2022년 HS 개정으로 신설",
     "hs6": "300249",
     "sido_cd": "51",
     "region": "강원특별자치도 춘천시",
     "region_short": "춘천",
-    "start_year": 2022
+    "start_year": 2022,
+    "product_name": "보툴리눔 톡신"
   },
   {
     "id": "medytox",
     "company": "메디톡스",
-    "product": "HS 300249 (2022년 HS 개정으로 신설)",
+    "product": "HS 300249 (보툴리눔 톡신 등 · 톡신 세부코드 3002.49.1000 포함). 2022년 HS 개정으로 신설",
     "hs6": "300249",
     "sido_cd": "43",
     "region": "충청북도 청주시",
     "region_short": "청주",
-    "start_year": 2022
+    "start_year": 2022,
+    "product_name": "보툴리눔 톡신"
   },
   {
     "id": "daewoong",
     "company": "대웅제약",
-    "product": "HS 300249 (2022년 HS 개정으로 신설)",
+    "product": "HS 300249 (보툴리눔 톡신 등 · 톡신 세부코드 3002.49.1000 포함). 2022년 HS 개정으로 신설",
     "hs6": "300249",
     "sido_cd": "41",
     "region": "경기도 화성시",
     "region_short": "화성",
-    "start_year": 2022
+    "start_year": 2022,
+    "product_name": "보툴리눔 톡신"
   },
   {
     "id": "samyang-sauce",
-    "company": "삼양식품 소스",
+    "company": "삼양식품",
     "product": "기타 소스 (HS 210390)",
     "hs6": "210390",
     "region": "원주·밀양·익산 합계",
@@ -63,6 +67,7 @@
         "region": "전북특별자치도 익산시",
         "short": "익산"
       }
-    ]
+    ],
+    "product_name": "소스"
   }
 ]
