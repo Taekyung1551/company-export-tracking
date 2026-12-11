@@ -25,5 +25,14 @@
   "region_short": "청주",
   "hs6": "300249",
   "latest_month": "2026-10"
+ },
+ {
+  "id": "daewoong",
+  "company": "대웅제약",
+  "product": "HS 300249 (2022년 HS 개정으로 신설)",
+  "region": "경기도 화성시",
+  "region_short": "화성",
+  "hs6": "300249",
+  "latest_month": "2026-10"
  }
 ]
