@@ -1,0 +1,22 @@
+name: API connection test
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "scripts/api_test.py"
+      - ".github/workflows/api-test.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Call customs API
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python scripts/api_test.py
