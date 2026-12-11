@@ -48,5 +48,15 @@
   "region_short": "원주+밀양+익산",
   "hs6": "210390",
   "latest_month": "2026-10"
+ },
+ {
+  "id": "samyang-ramen",
+  "company": "삼양식품",
+  "product": "라면 등 인스턴트 면 (HS 190230)",
+  "product_name": "라면",
+  "region": "원주·밀양·익산·용산 합계",
+  "region_short": "원주+밀양+익산+용산",
+  "hs6": "190230",
+  "latest_month": "2026-10"
  }
 ]
