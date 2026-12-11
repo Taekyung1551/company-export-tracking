@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기업별 수출 트래킹</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#fafaf7; --ink:#1f1f1c; --mute:#6b6b66; --line:#d9d8d2; --hl:#fff36b; --accent:#2b5fd9; --acc2:#b8b6ad; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+  header { padding:20px 24px 8px; }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; color:var(--mute); font-size:12px; }
+  nav { padding:8px 24px; display:flex; gap:6px; flex-wrap:wrap; }
+  nav button { border:1px solid var(--line); background:#fff; padding:6px 12px; border-radius:6px; cursor:pointer; font:inherit; }
+  nav button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  main { padding:8px 24px 40px; max-width:1100px; }
+  .title { font-size:18px; font-weight:700; margin:8px 0 2px; }
+  .title mark { background:var(--hl); padding:0 4px; }
+  .meta { color:var(--mute); font-size:12px; margin-bottom:12px; }
+  .wrap { overflow-x:auto; background:#fff; border:1px solid var(--line); border-radius:8px; }
+  table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+  th, td { border:1px solid var(--line); padding:5px 10px; text-align:right; white-space:nowrap; }
+  th { background:#f3f2ee; font-weight:600; }
+  td.lbl, th.lbl { text-align:left; background:#f8f7f3; font-weight:600; }
+  tr.sum td { font-weight:700; }
+  tr.ytd td { background:#fffbd1; }
+  tr.ytd td.lbl { background:var(--hl); }
+  tr.gap td { border-left:none; border-right:none; height:10px; padding:0; background:transparent; }
+  td.na { color:#b9b8b2; }
+  td.latest { outline:2px solid var(--accent); outline-offset:-2px; }
+  .charts { display:grid; grid-template-columns:1fr; gap:16px; margin-top:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .card h3 { margin:0 0 8px; font-size:13px; color:var(--mute); font-weight:600; }
+  .tabs { display:flex; gap:4px; margin:16px 0 8px; }
+  .tabs button { border:none; background:none; padding:4px 8px; border-bottom:2px solid transparent; cursor:pointer; font:inherit; color:var(--mute); }
+  .tabs button.on { color:var(--ink); border-color:var(--ink); }
+  footer { color:var(--mute); font-size:11px; padding:0 24px 24px; max-width:1100px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>기업별 수출 트래킹</h1>
+  <p>출처: 관세청 수출입무역통계 (공공데이터포털 오픈API) · 매월 15일경 전월 확정치 반영 · 단위 USD</p>
+</header>
+<nav id="nav"></nav>
+<main id="main"><p>불러오는 중…</p></main>
+<footer>
+  지역 = 시군구별 품목별 수출실적(수출은 제조장소 우편번호 기준, 천 달러 단위 공표 → ×1,000 환산). 전국 = 품목별 국가별 수출실적 전 국가 합계(HS 6단위).
+  YTD 행은 최신 연도의 집계 월수와 같은 기간으로 과거 연도를 비교합니다. 매월 공표 시 과거 수치도 정정될 수 있습니다.
+</footer>
+<script>
+const fmt = v => v == null ? "" : Math.round(v).toLocaleString("en-US");
+const pct = v => v == null || !isFinite(v) ? "" : Math.round(v * 100) + "%";
+let charts = [];
+
+async function load() {
+  const idx = await (await fetch("data/index.json", {cache:"no-store"})).json();
+  const nav = document.getElementById("nav");
+  idx.forEach((t, i) => {
+    const b = document.createElement("button");
+    b.textContent = `${t.company} · ${t.region_short}`;
+    b.onclick = () => { [...nav.children].forEach(x => x.classList.remove("on")); b.classList.add("on"); show(t.id); };
+    nav.appendChild(b);
+    if (i === 0) b.click();
+  });
+  if (!idx.length) document.getElementById("main").innerHTML = "<p>트래커가 없습니다.</p>";
+}
+
+function byYear(monthly) {
+  const out = {};
+  for (const [k, v] of Object.entries(monthly)) {
+    const [y, m] = k.split("-").map(Number);
+    (out[y] ||= {})[m] = v;
+  }
+  return out;
+}
+
+function table(d, mode) {
+  const reg = byYear(mode === "national" ? d.national_monthly : d.region_monthly);
+  const nat = byYear(d.national_monthly);
+  const years = Object.keys(nat).map(Number).sort();
+  const [ly, lm] = d.latest_month.split("-").map(Number);
+  const sum = (o, upto) => Object.entries(o || {}).filter(([m]) => +m <= upto).reduce((a, [, v]) => a + v, 0);
+  const label = mode === "national" ? "전국" : d.region_short;
+
+  let h = `<div class="wrap"><table><thead><tr><th class="lbl">$</th>${years.map(y => `<th>${y}</th>`).join("")}</tr></thead><tbody>`;
+  for (let m = 1; m <= 12; m++) {
+    h += `<tr><td class="lbl">${m}</td>` + years.map(y => {
+      const has = !(y > ly || (y === ly && m > lm));
+      const v = reg[y]?.[m];
+      const cls = (y === ly && m === lm ? "latest" : "") + (has ? "" : " na");
+      return `<td class="${cls}">${has ? fmt(v ?? 0) : ""}</td>`;
+    }).join("") + "</tr>";
+  }
+  h += `<tr class="gap"><td colspan="${years.length + 1}"></td></tr>`;
+  h += `<tr class="sum"><td class="lbl">Total</td>${years.map(y => `<td>${fmt(sum(reg[y], 12))}</td>`).join("")}</tr>`;
+  h += `<tr class="ytd"><td class="lbl">${lm}M</td>${years.map(y => `<td>${fmt(sum(reg[y], lm))}</td>`).join("")}</tr>`;
+  if (mode !== "national") {
+    h += `<tr><td class="lbl">전국</td>${years.map(y => `<td>${fmt(sum(nat[y], 12))}</td>`).join("")}</tr>`;
+    h += `<tr><td class="lbl">%${label}</td>${years.map(y => `<td>${pct(sum(reg[y], 12) / sum(nat[y], 12))}</td>`).join("")}</tr>`;
+  }
+  h += `</tbody></table></div>`;
+  return h;
+}
+
+async function show(id) {
+  const d = await (await fetch(`data/${id}.json`, {cache:"no-store"})).json();
+  const main = document.getElementById("main");
+  main.innerHTML = `
+    <div class="title"><mark>${d.company} -${d.region.replace("특별시","").replace("광역시","")}</mark></div>
+    <div class="meta">HS ${d.hs6} · ${d.product} · 최신 ${d.latest_month} · 업데이트 ${d.updated_at}</div>
+    <div class="tabs"><button data-m="region" class="on">${d.region_short}</button><button data-m="national">전국</button></div>
+    <div id="tbl"></div>
+    <div class="charts">
+      <div class="card"><h3>월별 수출 (${d.region_short}) · 최근 3개년</h3><canvas id="c1" height="90"></canvas></div>
+      <div class="card"><h3>연간 ${d.region_short} 수출 vs 전국 비중</h3><canvas id="c2" height="80"></canvas></div>
+    </div>`;
+  const tbl = main.querySelector("#tbl");
+  const render = m => { tbl.innerHTML = table(d, m); main.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.m === m)); };
+  main.querySelectorAll(".tabs button").forEach(b => b.onclick = () => render(b.dataset.m));
+  render("region");
+
+  charts.forEach(c => c.destroy()); charts = [];
+  const reg = byYear(d.region_monthly), nat = byYear(d.national_monthly);
+  const years = Object.keys(nat).map(Number).sort();
+  const last3 = years.slice(-3);
+  const shades = ["#d4d2c9", "#9fa8c7", "#2b5fd9"];
+  charts.push(new Chart(document.getElementById("c1"), {
+    type: "bar",
+    data: { labels: [...Array(12)].map((_, i) => `${i + 1}월`),
+      datasets: last3.map((y, i) => ({ label: String(y), data: [...Array(12)].map((_, m) => reg[y]?.[m + 1] ?? null), backgroundColor: shades[i + 3 - last3.length] })) },
+    options: { plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: $${fmt(c.raw)}` } } },
+      scales: { y: { ticks: { callback: v => `$${(v / 1e6).toFixed(0)}M` } } } }
+  }));
+  const tot = years.map(y => Object.values(reg[y] || {}).reduce((a, b) => a + b, 0));
+  const share = years.map((y, i) => tot[i] / Object.values(nat[y] || {}).reduce((a, b) => a + b, 0));
+  charts.push(new Chart(document.getElementById("c2"), {
+    data: { labels: years.map(y => y === +d.latest_month.slice(0, 4) ? `${y} (${+d.latest_month.slice(5)}M)` : String(y)),
+      datasets: [
+        { type: "bar", label: `${d.region_short} 수출`, data: tot, backgroundColor: "#2b5fd9", yAxisID: "y" },
+        { type: "line", label: "전국 대비 비중", data: share, borderColor: "#e0a100", backgroundColor: "#e0a100", yAxisID: "y1" }
+      ] },
+    options: { plugins: { tooltip: { callbacks: { label: c => c.dataset.yAxisID === "y1" ? `비중 ${pct(c.raw)}` : `$${fmt(c.raw)}` } } },
+      scales: { y: { ticks: { callback: v => `$${(v / 1e6).toFixed(0)}M` } },
+                y1: { position: "right", min: 0, max: 1, grid: { drawOnChartArea: false }, ticks: { callback: v => pct(v) } } } }
+  }));
+}
+load().catch(e => document.getElementById("main").innerHTML = `<p>데이터를 불러오지 못했습니다: ${e}</p>`);
+</script>
+</body>
+</html>

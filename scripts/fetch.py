@@ -1,0 +1,110 @@
+"""관세청 오픈API로 트래커별 수출 데이터를 받아 docs/data/*.json 으로 저장한다.
+
+- 지역(시군구): 관세청_시군구별 품목별 수출입실적 (HS 6단위, 금액 단위 천 달러 → 달러로 환산)
+- 전국: 관세청_품목별 국가별 수출입실적 (국가코드 생략 시 전체 국가, 금액 단위 달러)
+- 두 API 모두 1회 조회기간 1년 이내 → 연도별로 나눠 호출
+- 매월 15일경 전월 확정치 공표 및 과거분 정정 → 매 실행마다 전체 기간을 다시 받는다
+
+인증키는 환경변수 DATA_GO_KR_KEY (공공데이터포털 Decoding 키). 로그에 출력하지 않는다.
+"""
+import datetime as dt
+import json
+import os
+import pathlib
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+import requests
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+KEY = os.environ.get("DATA_GO_KR_KEY", "").strip()
+SGG_URL = "https://apis.data.go.kr/1220000/sigunguperprlstperacrs/getSigunguPerPrlstPerAcrs"
+NITEM_URL = "https://apis.data.go.kr/1220000/nitemtrade/getNitemtradeList"
+
+
+def num(s):
+    s = (s or "").replace(",", "").strip()
+    try:
+        return float(s)
+    except ValueError:
+        return 0.0
+
+
+def call(url, params, tries=3):
+    for k in range(tries):
+        try:
+            r = requests.get(url, params=dict(params, serviceKey=KEY), timeout=90)
+            root = ET.fromstring(r.content)
+            code = root.findtext(".//resultCode")
+            if code in ("00", "0"):
+                return root.findall(".//item")
+            msg = root.findtext(".//resultMsg")
+            raise RuntimeError(f"resultCode={code} {msg}")
+        except Exception as e:  # noqa: BLE001
+            err = str(e).replace(KEY, "***") if KEY else str(e)
+            print(f"  retry {k + 1}/{tries}: {err}")
+            time.sleep(5 * (k + 1))
+    raise SystemExit(f"API 호출 실패: {url.split('/')[-1]} {params}")
+
+
+def periods(start_year, last_ym):
+    """(시작년월, 종료년월) 목록. last_ym 까지."""
+    out = []
+    ly, lm = divmod(last_ym, 100)
+    for y in range(start_year, ly + 1):
+        out.append((f"{y}01", f"{y}{12 if y < ly else lm:02d}"))
+    return out
+
+
+def ym_key(s):  # '2026.01' -> '2026-01'
+    return s.replace(".", "-")
+
+
+def fetch_tracker(t, last_ym):
+    region, national = {}, {}
+    for s, e in periods(t["start_year"], last_ym):
+        print(f"[{t['id']}] {s}~{e}")
+        for it in call(SGG_URL, {"strtYymm": s, "endYymm": e, "HsSgn": t["hs6"], "sidoCd": t["sido_cd"]}):
+            if (it.findtext("sggNm") or "").strip() == t["region"]:
+                region[ym_key(it.findtext("priodTitle"))] = round(num(it.findtext("expUsdAmt")) * 1000)
+        for it in call(NITEM_URL, {"strtYymm": s, "endYymm": e, "hsSgn": t["hs6"]}):
+            p = it.findtext("year") or ""
+            if p == "총계" or "." not in p:
+                continue
+            national[ym_key(p)] = national.get(ym_key(p), 0) + round(num(it.findtext("expDlr")))
+    return region, national
+
+
+def main():
+    if not KEY:
+        sys.exit("DATA_GO_KR_KEY 가 비어 있습니다.")
+    trackers = json.loads((ROOT / "config" / "trackers.json").read_text(encoding="utf-8"))
+    today = dt.date.today()
+    # 아직 공표 전일 수 있는 이번 달은 제외하고, 데이터가 없는 월은 결과에 남지 않는다
+    prev = today.replace(day=1) - dt.timedelta(days=1)
+    last_ym = prev.year * 100 + prev.month
+
+    index = []
+    for t in trackers:
+        region, national = fetch_tracker(t, last_ym)
+        months = sorted(set(region) | set(national))
+        latest = max((m for m in national if national[m] > 0), default=None)
+        out = {
+            **t,
+            "updated_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST"),
+            "latest_month": latest,
+            "unit": "USD (수출 FOB, 지역 데이터는 천 달러 단위 반올림)",
+            "region_monthly": {m: region.get(m, 0) for m in months if m <= (latest or m)},
+            "national_monthly": {m: national.get(m, 0) for m in months if m <= (latest or m)},
+        }
+        path = ROOT / "docs" / "data" / f"{t['id']}.json"
+        path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+        index.append({k: t[k] for k in ("id", "company", "product", "region", "region_short", "hs6")} | {"latest_month": latest})
+        print(f"[{t['id']}] saved, latest={latest}")
+
+    (ROOT / "docs" / "data" / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

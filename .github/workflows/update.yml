@@ -1,0 +1,45 @@
+name: Update export data
+
+on:
+  schedule:
+    # 관세청 월간 확정치는 매월 15일경 공표 → 15~22일 매일 10:00 KST(01:00 UTC)에 확인
+    - cron: "0 1 15-22 * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "config/trackers.json"
+      - "scripts/fetch.py"
+      - ".github/workflows/update.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Fetch customs data
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python scripts/fetch.py
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then
+            echo "No data change."
+          else
+            git commit -m "Update export data ($(date -u +%Y-%m-%d))"
+            git push
+          fi
