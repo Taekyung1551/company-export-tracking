@@ -153,48 +153,59 @@ async function show(id) {
     <div class="tabs"><button data-m="region" class="on">${d.region_short}</button>${Object.keys(d.region_breakdown || {}).map(s => `<button data-m="sub:${s}">${s}</button>`).join("")}<button data-m="national">전국</button><button data-m="country">국가별 (전국)</button></div>
     <div id="tbl"></div>
     <div class="charts" id="chartsBox">
-      <div class="card"><h3>월별 수출 (${d.region_short}) · 최근 3개년</h3><canvas id="c1" height="90"></canvas></div>
-      <div class="card"><h3>연간 ${d.region_short} 수출 vs 전국 비중</h3><canvas id="c2" height="80"></canvas></div>
+      <div class="card"><h3 id="h1"></h3><canvas id="c1" height="90"></canvas></div>
+      <div class="card"><h3 id="h2"></h3><canvas id="c2" height="80"></canvas></div>
     </div>`;
   const tbl = main.querySelector("#tbl");
   const render = m => {
     main.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
-    main.querySelector("#chartsBox").style.display = m === "country" ? "none" : "";
-    if (m.startsWith("sub:")) { const s = m.slice(4); tbl.innerHTML = table({ ...d, region_monthly: d.region_breakdown[s], region_short: s }, "region"); return; }
-    if (m !== "country") { tbl.innerHTML = table(d, m); return; }
+    if (m.startsWith("sub:")) {
+      const s = m.slice(4);
+      tbl.innerHTML = table({ ...d, region_monthly: d.region_breakdown[s], region_short: s }, "region");
+      return drawCharts(d, d.region_breakdown[s], s, true);
+    }
+    if (m === "region") { tbl.innerHTML = table(d, m); return drawCharts(d, d.region_monthly, d.region_short, true); }
+    if (m === "national") { tbl.innerHTML = table(d, m); return drawCharts(d, d.national_monthly, "전국", false); }
     tbl.innerHTML = countryView(d);
     const sel = tbl.querySelector("#ccSel"), box = tbl.querySelector("#ccTbl");
-    const pick = cc => { sel.value = cc; box.innerHTML = countryMonthly(d, cc); };
+    const pick = cc => {
+      sel.value = cc; box.innerHTML = countryMonthly(d, cc);
+      const c = d.national_by_country[cc]; drawCharts(d, c.monthly, `전국→${c.name}`, true);
+    };
     sel.onchange = () => pick(sel.value);
     tbl.querySelectorAll("a[data-cc]").forEach(a => a.onclick = e => { e.preventDefault(); pick(a.dataset.cc); box.scrollIntoView({behavior: "smooth"}); });
     pick(sel.value);
   };
   main.querySelectorAll(".tabs button").forEach(b => b.onclick = () => render(b.dataset.m));
   render("region");
+}
 
+const N_YEARS = 5;
+const SHADES = ["#e4e2da", "#cfccc0", "#a9b2cf", "#7d90cf", "#2b5fd9"];
+function drawCharts(d, monthly, label, withShare) {
   charts.forEach(c => c.destroy()); charts = [];
-  const reg = byYear(d.region_monthly), nat = byYear(d.national_monthly);
+  const reg = byYear(monthly || {}), nat = byYear(d.national_monthly);
   const years = Object.keys(nat).map(Number).sort();
-  const last3 = years.slice(-3);
-  const shades = ["#d4d2c9", "#9fa8c7", "#2b5fd9"];
+  const recent = years.slice(-N_YEARS);
+  document.getElementById("h1").textContent = `월별 수출 (${label}) · 최근 ${recent.length}개년`;
+  document.getElementById("h2").textContent = withShare ? `연간 ${label} 수출 vs 전국 비중` : `연간 ${label} 수출`;
   charts.push(new Chart(document.getElementById("c1"), {
     type: "bar",
     data: { labels: [...Array(12)].map((_, i) => `${i + 1}월`),
-      datasets: last3.map((y, i) => ({ label: String(y), data: [...Array(12)].map((_, m) => reg[y]?.[m + 1] ?? null), backgroundColor: shades[i + 3 - last3.length] })) },
+      datasets: recent.map((y, i) => ({ label: String(y), data: [...Array(12)].map((_, m) => reg[y]?.[m + 1] ?? null),
+        backgroundColor: SHADES[SHADES.length - recent.length + i] })) },
     options: { plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: $${fmt(c.raw)}` } } },
-      scales: { y: { ticks: { callback: v => `$${(v / 1e6).toFixed(0)}M` } } } }
+      scales: { y: { ticks: { callback: v => `$${(v / 1e6).toFixed(v < 1e6 ? 1 : 0)}M` } } } }
   }));
   const tot = years.map(y => Object.values(reg[y] || {}).reduce((a, b) => a + b, 0));
   const share = years.map((y, i) => tot[i] / Object.values(nat[y] || {}).reduce((a, b) => a + b, 0));
+  const ds = [{ type: "bar", label: `${label} 수출`, data: tot, backgroundColor: "#2b5fd9", yAxisID: "y" }];
+  if (withShare) ds.push({ type: "line", label: "전국 대비 비중", data: share, borderColor: "#e0a100", backgroundColor: "#e0a100", yAxisID: "y1" });
   charts.push(new Chart(document.getElementById("c2"), {
-    data: { labels: years.map(y => y === +d.latest_month.slice(0, 4) ? `${y} (${+d.latest_month.slice(5)}M)` : String(y)),
-      datasets: [
-        { type: "bar", label: `${d.region_short} 수출`, data: tot, backgroundColor: "#2b5fd9", yAxisID: "y" },
-        { type: "line", label: "전국 대비 비중", data: share, borderColor: "#e0a100", backgroundColor: "#e0a100", yAxisID: "y1" }
-      ] },
+    data: { labels: years.map(y => y === +d.latest_month.slice(0, 4) ? `${y} (${+d.latest_month.slice(5)}M)` : String(y)), datasets: ds },
     options: { plugins: { tooltip: { callbacks: { label: c => c.dataset.yAxisID === "y1" ? `비중 ${pct(c.raw)}` : `$${fmt(c.raw)}` } } },
-      scales: { y: { ticks: { callback: v => `$${(v / 1e6).toFixed(0)}M` } },
-                y1: { position: "right", min: 0, max: 1, grid: { drawOnChartArea: false }, ticks: { callback: v => pct(v) } } } }
+      scales: { y: { ticks: { callback: v => `$${(v / 1e6).toFixed(v < 1e6 ? 1 : 0)}M` } },
+                ...(withShare ? { y1: { position: "right", min: 0, max: 1, grid: { drawOnChartArea: false }, ticks: { callback: v => pct(v) } } } : {}) } }
   }));
 }
 load().catch(e => document.getElementById("main").innerHTML = `<p>데이터를 불러오지 못했습니다: ${e}</p>`);
