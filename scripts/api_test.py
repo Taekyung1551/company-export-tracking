@@ -1,4 +1,4 @@
-"""관세청 오픈API 탐색 테스트 (GitHub Actions에서 실행). 인증키는 출력하지 않는다."""
+"""관세청 오픈API 검증 테스트 (GitHub Actions에서 실행). 인증키는 출력하지 않는다."""
 import os
 import sys
 import xml.etree.ElementTree as ET
@@ -13,32 +13,28 @@ SGG = "https://apis.data.go.kr/1220000/sigunguperprlstperacrs/getSigunguPerPrlst
 NITEM = "https://apis.data.go.kr/1220000/nitemtrade/getNitemtradeList"
 
 
-def call(label, url, params, show=40):
-    print(f"\n===== {label} =====")
-    p = dict(params, serviceKey=KEY)
-    try:
-        r = requests.get(url, params=p, timeout=60)
-    except Exception as e:
-        print(f"요청 실패: {type(e).__name__}: {e}")
-        return
-    print(f"HTTP {r.status_code}, {len(r.content)} bytes")
-    try:
-        root = ET.fromstring(r.content)
-    except ET.ParseError:
-        print(r.text.replace(KEY, "***")[:600])
-        return
-    print("resultCode=", root.findtext(".//resultCode"), "resultMsg=", root.findtext(".//resultMsg"),
-          "totalCount=", root.findtext(".//totalCount"))
-    items = root.findall(".//item")
-    print("items:", len(items))
-    for it in items[:show]:
-        print({c.tag: c.text for c in it})
+def get(url, params):
+    r = requests.get(url, params=dict(params, serviceKey=KEY), timeout=60)
+    root = ET.fromstring(r.content)
+    return root.findtext(".//resultCode"), root.findtext(".//resultMsg"), root.findall(".//item")
 
 
-# 1) 시군구: 서울(11 추정) HS 901819, 2026.01~10
-call("SGG seoul 11 / 2026", SGG, {"strtYymm": "202601", "endYymm": "202610", "HsSgn": "901819", "sidoCd": "11"}, show=80)
-# 2) 시군구: 기간 2년 허용 여부
-call("SGG seoul 11 / 2024.01~2026.10", SGG, {"strtYymm": "202401", "endYymm": "202610", "HsSgn": "901819", "sidoCd": "11"}, show=5)
-# 3) 품목별 국가별: 국가코드 생략 시 전국합계 여부
-call("NITEM no country / HS6", NITEM, {"strtYymm": "202601", "endYymm": "202610", "hsSgn": "901819"}, show=15)
-call("NITEM no country / HS10", NITEM, {"strtYymm": "202601", "endYymm": "202610", "hsSgn": "9018198000"}, show=15)
+def num(s):
+    return float((s or "0").replace(",", "").strip() or 0)
+
+
+for y in ["2022", "2025", "2026"]:
+    end = "10" if y == "2026" else "12"
+    code, msg, items = get(NITEM, {"strtYymm": f"{y}01", "endYymm": f"{y}{end}", "hsSgn": "901819"})
+    tot = [i for i in items if i.findtext("year") == "총계"]
+    rows = [i for i in items if i.findtext("year") != "총계"]
+    s = sum(num(i.findtext("expDlr")) for i in rows)
+    by_m = {}
+    for i in rows:
+        by_m[i.findtext("year")] = by_m.get(i.findtext("year"), 0) + num(i.findtext("expDlr"))
+    print(f"NITEM {y}: code={code} rows={len(rows)} 총계exp={tot[0].findtext('expDlr') if tot else None} sum_rows={s:,.0f}")
+    print("   monthly:", {k: f"{v:,.0f}" for k, v in sorted(by_m.items())})
+
+    code, msg, items = get(SGG, {"strtYymm": f"{y}01", "endYymm": f"{y}{end}", "HsSgn": "901819", "sidoCd": "11"})
+    g = {i.findtext("priodTitle"): i.findtext("expUsdAmt").strip() for i in items if "강남구" in (i.findtext("sggNm") or "")}
+    print(f"SGG {y} 강남: code={code} {msg} n={len(items)}", g)
