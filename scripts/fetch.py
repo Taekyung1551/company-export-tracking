@@ -65,7 +65,10 @@ def fetch_tracker(t, last_ym):
     region, national, sgg_months = {}, {}, set()
     for s, e in periods(t["start_year"], last_ym):
         print(f"[{t['id']}] {s}~{e}")
-        for it in call(SGG_URL, {"strtYymm": s, "endYymm": e, "HsSgn": t["hs6"], "sidoCd": t["sido_cd"]}):
+        sgg_items = call(SGG_URL, {"strtYymm": s, "endYymm": e, "HsSgn": t["hs6"], "sidoCd": t["sido_cd"]})
+        got = sorted({ym_key(i.findtext("priodTitle") or "") for i in sgg_items})
+        print(f"  SGG rows={len(sgg_items)} months={got[0] if got else '-'}~{got[-1] if got else '-'} ({len(got)})")
+        for it in sgg_items:
             sgg_months.add(ym_key(it.findtext("priodTitle") or ""))
             if (it.findtext("sggNm") or "").strip() == t["region"]:
                 region[ym_key(it.findtext("priodTitle"))] = round(num(it.findtext("expUsdAmt")) * 1000)
