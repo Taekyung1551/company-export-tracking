@@ -58,5 +58,15 @@
   "region_short": "원주+밀양+익산+용산",
   "hs6": "190230",
   "latest_month": "2026-10"
+ },
+ {
+  "id": "nongshim-ramen",
+  "company": "농심",
+  "product": "라면 등 인스턴트 면 (HS 190230)",
+  "product_name": "라면",
+  "region": "부산 강서·구미 합계",
+  "region_short": "부산강서+구미",
+  "hs6": "190230",
+  "latest_month": "2026-10"
  }
 ]
