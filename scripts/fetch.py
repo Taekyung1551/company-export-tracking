@@ -63,18 +63,24 @@ def ym_key(s):  # '2026.01' -> '2026-01'
 
 def fetch_tracker(t, last_ym):
     region, national, sgg_months, by_country, names = {}, {}, set(), {}, {}
+    regs = regions_of(t)
+    by_region = {r["short"]: {} for r in regs}
     for s, e in periods(t["start_year"], last_ym):
         print(f"[{t['id']}] {s}~{e}")
-        sgg_items = call(SGG_URL, {"strtYymm": s, "endYymm": e, "HsSgn": t["hs6"], "sidoCd": t["sido_cd"]})
-        got = sorted({ym_key(i.findtext("priodTitle") or "") for i in sgg_items})
-        print(f"  SGG rows={len(sgg_items)} months={got[0] if got else '-'}~{got[-1] if got else '-'} ({len(got)})")
-        for it in sgg_items:
-            sgg_months.add(ym_key(it.findtext("priodTitle") or ""))
-            nm = (it.findtext("sggNm") or "").strip()
-            # 시 아래 행정구로 나뉘어 나오는 경우(예: '○○시 ○○구')도 합산
-            if nm == t["region"] or nm.startswith(t["region"] + " "):
-                k = ym_key(it.findtext("priodTitle"))
-                region[k] = region.get(k, 0) + round(num(it.findtext("expUsdAmt")) * 1000)
+        for sido in sorted({r["sido_cd"] for r in regs}):
+            sgg_items = call(SGG_URL, {"strtYymm": s, "endYymm": e, "HsSgn": t["hs6"], "sidoCd": sido})
+            got = sorted({ym_key(i.findtext("priodTitle") or "") for i in sgg_items})
+            print(f"  SGG sido={sido} rows={len(sgg_items)} months={got[0] if got else '-'}~{got[-1] if got else '-'} ({len(got)})")
+            for it in sgg_items:
+                sgg_months.add(ym_key(it.findtext("priodTitle") or ""))
+                nm = (it.findtext("sggNm") or "").strip()
+                for r in regs:
+                    # 시 아래 행정구로 나뉘어 나오는 경우(예: '○○시 ○○구')도 합산
+                    if r["sido_cd"] == sido and (nm == r["region"] or nm.startswith(r["region"] + " ")):
+                        k = ym_key(it.findtext("priodTitle"))
+                        v = round(num(it.findtext("expUsdAmt")) * 1000)
+                        by_region[r["short"]][k] = by_region[r["short"]].get(k, 0) + v
+                        region[k] = region.get(k, 0) + v
         for it in call(NITEM_URL, {"strtYymm": s, "endYymm": e, "hsSgn": t["hs6"]}):
             p = it.findtext("year") or ""
             if p == "총계" or "." not in p:
@@ -88,7 +94,14 @@ def fetch_tracker(t, last_ym):
                 c[ym_key(p)] = c.get(ym_key(p), 0) + v
     # 두 API의 공표 시점이 다를 수 있어(전국이 먼저 나오는 경우) 둘 다 있는 월까지만 사용
     latest = min(max(sgg_months, default=""), max(national, default="")) or None
-    return region, national, latest, by_country, names
+    return region, national, latest, by_country, names, by_region
+
+
+def regions_of(t):
+    """단일 지역(sido_cd/region) 또는 복수 지역(regions 목록) 설정을 공통 형식으로."""
+    if t.get("regions"):
+        return t["regions"]
+    return [{"sido_cd": t["sido_cd"], "region": t["region"], "short": t["region_short"]}]
 
 
 def main():
@@ -103,7 +116,7 @@ def main():
     (ROOT / "docs" / "data").mkdir(parents=True, exist_ok=True)
     index = []
     for t in trackers:
-        region, national, latest, by_country, names = fetch_tracker(t, last_ym)
+        region, national, latest, by_country, names, by_region = fetch_tracker(t, last_ym)
         path = ROOT / "docs" / "data" / f"{t['id']}.json"
         # API가 간헐적으로 최근 월을 빠뜨려 응답하는 경우가 있어, 이전 저장분보다 최신월이 후퇴하면 이전 값으로 보완
         if path.exists():
@@ -115,6 +128,9 @@ def main():
                     region.setdefault(m, v)
                 for m, v in old.get("national_monthly", {}).items():
                     national.setdefault(m, v)
+                for sh, mv in old.get("region_breakdown", {}).items():
+                    for m, v in mv.items():
+                        by_region.setdefault(sh, {}).setdefault(m, v)
                 for cc, o in old.get("national_by_country", {}).items():
                     names.setdefault(cc, o.get("name", cc))
                     for m, v in o.get("monthly", {}).items():
@@ -128,6 +144,11 @@ def main():
             "unit": "USD (수출 FOB, 지역 데이터는 천 달러 단위 반올림)",
             "region_monthly": {m: region.get(m, 0) for m in months if m <= (latest or m)},
             "national_monthly": {m: national.get(m, 0) for m in months if m <= (latest or m)},
+            # 복수 지역일 때 지역별 내역 (단일 지역이면 비어 있음)
+            "region_breakdown": {
+                sh: {m: mv.get(m, 0) for m in months if m <= (latest or m)}
+                for sh, mv in by_region.items()
+            } if len(by_region) > 1 else {},
             # 전국(HS 6단위) 국가별 수출. 관세청 API에 시군구×국가 조합은 없음
             "national_by_country": {
                 cc: {"name": names.get(cc, cc),

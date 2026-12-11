@@ -38,5 +38,31 @@
     "region": "경기도 화성시",
     "region_short": "화성",
     "start_year": 2022
+  },
+  {
+    "id": "samyang-sauce",
+    "company": "삼양식품 소스",
+    "product": "기타 소스 (HS 210390)",
+    "hs6": "210390",
+    "region": "원주·밀양·익산 합계",
+    "region_short": "원주+밀양+익산",
+    "start_year": 2022,
+    "regions": [
+      {
+        "sido_cd": "51",
+        "region": "강원특별자치도 원주시",
+        "short": "원주"
+      },
+      {
+        "sido_cd": "48",
+        "region": "경상남도 밀양시",
+        "short": "밀양"
+      },
+      {
+        "sido_cd": "52",
+        "region": "전북특별자치도 익산시",
+        "short": "익산"
+      }
+    ]
   }
 ]

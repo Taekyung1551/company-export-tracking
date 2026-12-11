@@ -150,7 +150,7 @@ async function show(id) {
   main.innerHTML = `
     <div class="title"><mark>${d.company} -${d.region.replace("특별시","").replace("광역시","")}</mark></div>
     <div class="meta">HS ${d.hs6} · ${d.product} · 최신 ${d.latest_month} · 업데이트 ${d.updated_at}</div>
-    <div class="tabs"><button data-m="region" class="on">${d.region_short}</button><button data-m="national">전국</button><button data-m="country">국가별 (전국)</button></div>
+    <div class="tabs"><button data-m="region" class="on">${d.region_short}</button>${Object.keys(d.region_breakdown || {}).map(s => `<button data-m="sub:${s}">${s}</button>`).join("")}<button data-m="national">전국</button><button data-m="country">국가별 (전국)</button></div>
     <div id="tbl"></div>
     <div class="charts" id="chartsBox">
       <div class="card"><h3>월별 수출 (${d.region_short}) · 최근 3개년</h3><canvas id="c1" height="90"></canvas></div>
@@ -160,6 +160,7 @@ async function show(id) {
   const render = m => {
     main.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
     main.querySelector("#chartsBox").style.display = m === "country" ? "none" : "";
+    if (m.startsWith("sub:")) { const s = m.slice(4); tbl.innerHTML = table({ ...d, region_monthly: d.region_breakdown[s], region_short: s }, "region"); return; }
     if (m !== "country") { tbl.innerHTML = table(d, m); return; }
     tbl.innerHTML = countryView(d);
     const sel = tbl.querySelector("#ccSel"), box = tbl.querySelector("#ccTbl");
