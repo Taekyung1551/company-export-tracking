@@ -68,5 +68,15 @@
   "region_short": "부산사상+구미",
   "hs6": "190230",
   "latest_month": "2026-10"
+ },
+ {
+  "id": "remedi",
+  "company": "레메디",
+  "product": "X선 기기 및 부분품 (HS 9022 전체: 902212·13·14·19·21·29·30·90 합산)",
+  "product_name": "X선 기기",
+  "region": "강원특별자치도 춘천시",
+  "region_short": "춘천",
+  "hs6": "9022",
+  "latest_month": "2026-10"
  }
 ]
