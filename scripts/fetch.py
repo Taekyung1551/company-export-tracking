@@ -67,11 +67,11 @@ def ym_key(s):  # '2026.01' -> '2026-01'
     return s.replace(".", "-")
 
 
-def fetch_tracker(t, last_ym):
+def fetch_tracker(t, last_ym, from_year=None):
     region, national, sgg_months, by_country, names = {}, {}, set(), {}, {}
     regs = regions_of(t)
     by_region = {r["short"]: {} for r in regs}
-    for s, e in periods(t["start_year"], last_ym):
+    for s, e in periods(from_year or t["start_year"], last_ym):
         print(f"[{t['id']}] {s}~{e}")
         for sido in sorted({r["sido_cd"] for r in regs}):
             # 시군구 API는 HS 6단위만 지원 → 4단위 트래커는 sgg_hs 목록의 6단위 코드별로 받아 합산
@@ -127,8 +127,15 @@ def main():
     failed = []
     for t in trackers:
         path = ROOT / "docs" / "data" / f"{t['id']}.json"
+        # 설정이 같고 저장본이 있으면 최근 2개년만 다시 받는다(관세청 정정은 주로 최근분). 설정이 바뀌면 전체 재수집
+        sig = json.dumps({k: t.get(k) for k in ("hs6", "sgg_hs", "regions", "sido_cd", "region", "start_year")},
+                         ensure_ascii=False, sort_keys=True)
+        saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+        incremental = bool(saved) and saved.get("config_sig") == sig
+        from_year = max(t["start_year"], last_ym // 100 - 1) if incremental else None
+        print(f"[{t['id']}] {'incremental from ' + str(from_year) if incremental else 'full refresh'}")
         try:
-            region, national, latest, by_country, names, by_region = fetch_tracker(t, last_ym)
+            region, national, latest, by_country, names, by_region = fetch_tracker(t, last_ym, from_year)
         except ApiError as e:
             # 한 트래커가 실패해도 나머지는 계속 업데이트. 실패한 트래커는 이전 저장본을 그대로 둔다
             print(f"::warning::[{t['id']}] 수집 실패, 이전 데이터 유지: {e}")
@@ -138,6 +145,23 @@ def main():
                 index.append({k: t.get(k, "") for k in ("id", "company", "product", "product_name", "region", "region_short", "hs6")}
                              | {"latest_month": old.get("latest_month")})
             continue
+        if incremental:
+            cut = f"{from_year}-01"
+            for m, v in saved.get("region_monthly", {}).items():
+                if m < cut:
+                    region.setdefault(m, v)
+            for m, v in saved.get("national_monthly", {}).items():
+                if m < cut:
+                    national.setdefault(m, v)
+            for sh, mv in saved.get("region_breakdown", {}).items():
+                for m, v in mv.items():
+                    if m < cut:
+                        by_region.setdefault(sh, {}).setdefault(m, v)
+            for cc, o in saved.get("national_by_country", {}).items():
+                names.setdefault(cc, o.get("name", cc))
+                for m, v in o.get("monthly", {}).items():
+                    if m < cut:
+                        by_country.setdefault(cc, {}).setdefault(m, v)
         # API가 간헐적으로 최근 월을 빠뜨려 응답하는 경우가 있어, 이전 저장분보다 최신월이 후퇴하면 이전 값으로 보완
         if path.exists():
             old = json.loads(path.read_text(encoding="utf-8"))
@@ -159,6 +183,7 @@ def main():
         months = sorted(set(region) | set(national))
         out = {
             **t,
+            "config_sig": sig,
             "updated_at": dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST"),
             "latest_month": latest,
             "unit": "USD (수출 FOB, 지역 데이터는 천 달러 단위 반올림)",
