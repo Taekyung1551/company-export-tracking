@@ -150,7 +150,7 @@ async function show(id) {
   main.innerHTML = `
     <div class="title"><mark>${d.company} -${d.region.replace("특별시","").replace("광역시","")}</mark></div>
     <div class="meta">HS ${d.hs6} · ${d.product} · 최신 ${d.latest_month} · 업데이트 ${d.updated_at}</div>
-    <div class="tabs"><button data-m="region" class="on">${d.region_short}</button>${Object.keys(d.region_breakdown || {}).map(s => `<button data-m="sub:${s}">${s}</button>`).join("")}<button data-m="national">전국</button><button data-m="country">국가별 (전국)</button></div>
+    <div class="tabs"><button data-m="region" class="on">${d.region_short}</button>${Object.keys(d.region_breakdown || {}).map(s => `<button data-m="sub:${s}">${s}</button>`).join("")}<button data-m="national">전국</button><button data-m="country">국가별 (전국)</button><button data-m="price">전국-단가</button></div>
     <div id="tbl"></div>
     <div class="charts" id="chartsBox">
       <div class="card"><h3 id="h1"></h3><canvas id="c1" height="90"></canvas></div>
@@ -166,6 +166,7 @@ async function show(id) {
     }
     if (m === "region") { tbl.innerHTML = table(d, m); return drawCharts(d, d.region_monthly, d.region_short, true); }
     if (m === "national") { tbl.innerHTML = table(d, m); return drawCharts(d, d.national_monthly, "전국", false); }
+    if (m === "price") { tbl.innerHTML = priceTable(d); return drawPriceCharts(d); }
     tbl.innerHTML = countryView(d);
     const sel = tbl.querySelector("#ccSel"), box = tbl.querySelector("#ccTbl");
     const pick = cc => {
@@ -178,6 +179,66 @@ async function show(id) {
   };
   main.querySelectorAll(".tabs button").forEach(b => b.onclick = () => render(b.dataset.m));
   render("region");
+}
+
+// ---- 전국 단가($/kg) = 전국 수출금액 / 전국 순중량. 중량 자체는 표시하지 않는다 ----
+const fmtP = v => v == null || !isFinite(v) ? "" : "$" + v.toFixed(2);
+function priceTable(d) {
+  const W = d.national_weight_monthly;
+  if (!W || !Object.keys(W).length) return `<p class="meta">중량 데이터를 아직 받지 않았습니다. 다음 업데이트 후 표시됩니다.</p>`;
+  const val = byYear(d.national_monthly), wgt = byYear(W);
+  const years = Object.keys(val).map(Number).sort();
+  const [ly, lm] = d.latest_month.split("-").map(Number);
+  const sum = (o, upto) => Object.entries(o || {}).filter(([m]) => +m <= upto).reduce((a, [, v]) => a + v, 0);
+  const ratio = (y, upto) => { const w = sum(wgt[y], upto); return w ? sum(val[y], upto) / w : null; };
+  let h = `<div class="meta">전국 HS ${d.hs6} 수출 단가 = 수출금액(FOB, USD) ÷ 순중량(kg). 단위 $/kg</div>`;
+  h += `<div class="wrap"><table><thead><tr><th class="lbl">$/kg</th>${years.map(y => `<th>${y}</th>`).join("")}</tr></thead><tbody>`;
+  for (let m = 1; m <= 12; m++) {
+    h += `<tr><td class="lbl">${m}</td>` + years.map(y => {
+      const has = !(y > ly || (y === ly && m > lm));
+      const w = wgt[y]?.[m], v = val[y]?.[m];
+      const cls = (y === ly && m === lm ? "latest" : "") + (has ? "" : " na");
+      return `<td class="${cls}">${has && w ? fmtP(v / w) : ""}</td>`;
+    }).join("") + "</tr>";
+  }
+  h += `<tr class="gap"><td colspan="${years.length + 1}"></td></tr>`;
+  h += `<tr class="sum"><td class="lbl">연평균</td>${years.map(y => `<td>${fmtP(ratio(y, 12))}</td>`).join("")}</tr>`;
+  h += `<tr class="ytd"><td class="lbl">${lm}M</td>${years.map(y => `<td>${fmtP(ratio(y, lm))}</td>`).join("")}</tr>`;
+  h += `<tr><td class="lbl">${lm}M YoY</td>${years.map(y => {
+    const a = ratio(y, lm), b = ratio(y - 1, lm);
+    if (a == null || b == null) return "<td></td>";
+    const g = a / b - 1; return `<td style="color:${g >= 0 ? "#1a7f37" : "#c0392b"}">${g >= 0 ? "+" : ""}${Math.round(g * 100)}%</td>`;
+  }).join("")}</tr>`;
+  return h + `</tbody></table></div>`;
+}
+
+function drawPriceCharts(d) {
+  charts.forEach(c => c.destroy()); charts = [];
+  const W = d.national_weight_monthly || {};
+  const val = byYear(d.national_monthly), wgt = byYear(W);
+  const years = Object.keys(val).map(Number).sort();
+  const recent = years.slice(-N_YEARS);
+  document.getElementById("h1").textContent = `월별 전국 단가 ($/kg) · 최근 ${recent.length}개년`;
+  document.getElementById("h2").textContent = `연평균 전국 단가 ($/kg)`;
+  const lineCol = ["#cfccc0", "#b8b6ad", "#9fa8c7", "#6f85cf", "#2b5fd9"];
+  charts.push(new Chart(document.getElementById("c1"), {
+    type: "line",
+    data: { labels: [...Array(12)].map((_, i) => `${i + 1}월`),
+      datasets: recent.map((y, i) => ({ label: String(y), tension: .2, spanGaps: false,
+        borderColor: lineCol[lineCol.length - recent.length + i], backgroundColor: lineCol[lineCol.length - recent.length + i],
+        borderWidth: i === recent.length - 1 ? 3 : 1.5,
+        data: [...Array(12)].map((_, m) => wgt[y]?.[m + 1] ? val[y][m + 1] / wgt[y][m + 1] : null) })) },
+    options: { plugins: { tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtP(c.raw)}/kg` } } },
+      scales: { y: { ticks: { callback: v => `$${v}` } } } }
+  }));
+  const yr = y => { const w = Object.values(wgt[y] || {}).reduce((a, b) => a + b, 0); return w ? Object.values(val[y] || {}).reduce((a, b) => a + b, 0) / w : null; };
+  charts.push(new Chart(document.getElementById("c2"), {
+    type: "bar",
+    data: { labels: years.map(y => y === +d.latest_month.slice(0, 4) ? `${y} (${+d.latest_month.slice(5)}M)` : String(y)),
+      datasets: [{ label: "연평균 단가", data: years.map(yr), backgroundColor: "#2b5fd9" }] },
+    options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${fmtP(c.raw)}/kg` } } },
+      scales: { y: { ticks: { callback: v => `$${v}` } } } }
+  }));
 }
 
 const N_YEARS = 5;

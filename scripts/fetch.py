@@ -68,7 +68,7 @@ def ym_key(s):  # '2026.01' -> '2026-01'
 
 
 def fetch_tracker(t, last_ym, from_year=None):
-    region, national, sgg_months, by_country, names = {}, {}, set(), {}, {}
+    region, national, sgg_months, by_country, names, nat_wgt = {}, {}, set(), {}, {}, {}
     regs = regions_of(t)
     by_region = {r["short"]: {} for r in regs}
     for s, e in periods(from_year or t["start_year"], last_ym):
@@ -96,6 +96,7 @@ def fetch_tracker(t, last_ym, from_year=None):
                 continue
             v = round(num(it.findtext("expDlr")))
             national[ym_key(p)] = national.get(ym_key(p), 0) + v
+            nat_wgt[ym_key(p)] = nat_wgt.get(ym_key(p), 0) + round(num(it.findtext("expWgt")))  # 순중량 kg
             cc = (it.findtext("statCd") or "").strip()
             if cc and cc != "-" and v:
                 names[cc] = (it.findtext("statCdCntnKor1") or cc).strip()
@@ -103,7 +104,7 @@ def fetch_tracker(t, last_ym, from_year=None):
                 c[ym_key(p)] = c.get(ym_key(p), 0) + v
     # 두 API의 공표 시점이 다를 수 있어(전국이 먼저 나오는 경우) 둘 다 있는 월까지만 사용
     latest = min(max(sgg_months, default=""), max(national, default="")) or None
-    return region, national, latest, by_country, names, by_region
+    return region, national, latest, by_country, names, by_region, nat_wgt
 
 
 def regions_of(t):
@@ -128,14 +129,15 @@ def main():
     for t in trackers:
         path = ROOT / "docs" / "data" / f"{t['id']}.json"
         # 설정이 같고 저장본이 있으면 최근 2개년만 다시 받는다(관세청 정정은 주로 최근분). 설정이 바뀌면 전체 재수집
-        sig = json.dumps({k: t.get(k) for k in ("hs6", "sgg_hs", "regions", "sido_cd", "region", "start_year")},
+        # schema: 저장 구조가 바뀌면 올려서 전체 재수집 (2 = 전국 중량 추가)
+        sig = json.dumps({"schema": 2} | {k: t.get(k) for k in ("hs6", "sgg_hs", "regions", "sido_cd", "region", "start_year")},
                          ensure_ascii=False, sort_keys=True)
         saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
         incremental = bool(saved) and saved.get("config_sig") == sig
         from_year = max(t["start_year"], last_ym // 100 - 1) if incremental else None
         print(f"[{t['id']}] {'incremental from ' + str(from_year) if incremental else 'full refresh'}")
         try:
-            region, national, latest, by_country, names, by_region = fetch_tracker(t, last_ym, from_year)
+            region, national, latest, by_country, names, by_region, nat_wgt = fetch_tracker(t, last_ym, from_year)
         except ApiError as e:
             # 한 트래커가 실패해도 나머지는 계속 업데이트. 실패한 트래커는 이전 저장본을 그대로 둔다
             print(f"::warning::[{t['id']}] 수집 실패, 이전 데이터 유지: {e}")
@@ -153,6 +155,9 @@ def main():
             for m, v in saved.get("national_monthly", {}).items():
                 if m < cut:
                     national.setdefault(m, v)
+            for m, v in saved.get("national_weight_monthly", {}).items():
+                if m < cut:
+                    nat_wgt.setdefault(m, v)
             for sh, mv in saved.get("region_breakdown", {}).items():
                 for m, v in mv.items():
                     if m < cut:
@@ -172,6 +177,8 @@ def main():
                     region.setdefault(m, v)
                 for m, v in old.get("national_monthly", {}).items():
                     national.setdefault(m, v)
+                for m, v in old.get("national_weight_monthly", {}).items():
+                    nat_wgt.setdefault(m, v)
                 for sh, mv in old.get("region_breakdown", {}).items():
                     for m, v in mv.items():
                         by_region.setdefault(sh, {}).setdefault(m, v)
@@ -189,6 +196,8 @@ def main():
             "unit": "USD (수출 FOB, 지역 데이터는 천 달러 단위 반올림)",
             "region_monthly": {m: region.get(m, 0) for m in months if m <= (latest or m)},
             "national_monthly": {m: national.get(m, 0) for m in months if m <= (latest or m)},
+            # 전국 순중량(kg). 화면에는 표시하지 않고 단가($/kg) 계산에만 사용
+            "national_weight_monthly": {m: nat_wgt.get(m, 0) for m in months if m <= (latest or m)},
             # 복수 지역일 때 지역별 내역 (단일 지역이면 비어 있음)
             "region_breakdown": {
                 sh: {m: mv.get(m, 0) for m in months if m <= (latest or m)}
