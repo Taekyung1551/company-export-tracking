@@ -41,5 +41,8 @@ jobs:
             echo "No data change."
           else
             git commit -m "Update export data ($(date -u +%Y-%m-%d))"
-            git push
+            for i in 1 2 3; do
+              git pull --rebase -X theirs origin main && git push && break
+              sleep 10
+            done
           fi
