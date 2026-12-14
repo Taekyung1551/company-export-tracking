@@ -19,8 +19,8 @@
    "short": "구미"
   }
  ],
- "config_sig": "{\"hs6\": \"190230\", \"region\": \"부산 사상·구미 합계\", \"regions\": [{\"region\": \"부산광역시 사상구\", \"short\": \"부산사상\", \"sido_cd\": \"26\"}, {\"region\": \"경상북도 구미시\", \"short\": \"구미\", \"sido_cd\": \"47\"}], \"schema\": 2, \"sgg_hs\": null, \"sido_cd\": null, \"start_year\": 2022}",
- "updated_at": "2026-12-14 12:28 KST",
+ "config_sig": "{\"hs6\": \"190230\", \"national_only\": null, \"region\": \"부산 사상·구미 합계\", \"regions\": [{\"region\": \"부산광역시 사상구\", \"short\": \"부산사상\", \"sido_cd\": \"26\"}, {\"region\": \"경상북도 구미시\", \"short\": \"구미\", \"sido_cd\": \"47\"}], \"schema\": 2, \"sgg_hs\": null, \"sido_cd\": null, \"start_year\": 2022}",
+ "updated_at": "2026-12-14 14:26 KST",
  "latest_month": "2026-10",
  "unit": "USD (수출 FOB, 지역 데이터는 천 달러 단위 반올림)",
  "region_monthly": {

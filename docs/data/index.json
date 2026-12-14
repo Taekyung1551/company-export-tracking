@@ -7,6 +7,7 @@
   "region": "서울특별시 강남구",
   "region_short": "강남",
   "hs6": "901819",
+  "national_only": "",
   "latest_month": "2026-10"
  },
  {
@@ -17,6 +18,7 @@
   "region": "강원특별자치도 춘천시",
   "region_short": "춘천",
   "hs6": "300249",
+  "national_only": "",
   "latest_month": "2026-10"
  },
  {
@@ -27,6 +29,7 @@
   "region": "충청북도 청주시",
   "region_short": "청주",
   "hs6": "300249",
+  "national_only": "",
   "latest_month": "2026-10"
  },
  {
@@ -37,6 +40,7 @@
   "region": "경기도 화성시",
   "region_short": "화성",
   "hs6": "300249",
+  "national_only": "",
   "latest_month": "2026-10"
  },
  {
@@ -47,6 +51,7 @@
   "region": "원주·밀양·익산 합계",
   "region_short": "원주+밀양+익산",
   "hs6": "210390",
+  "national_only": "",
   "latest_month": "2026-10"
  },
  {
@@ -57,6 +62,7 @@
   "region": "원주·밀양·익산·용산 합계",
   "region_short": "원주+밀양+익산+용산",
   "hs6": "190230",
+  "national_only": "",
   "latest_month": "2026-10"
  },
  {
@@ -67,6 +73,7 @@
   "region": "부산 사상·구미 합계",
   "region_short": "부산사상+구미",
   "hs6": "190230",
+  "national_only": "",
   "latest_month": "2026-10"
  },
  {
@@ -77,6 +84,7 @@
   "region": "강원특별자치도 춘천시",
   "region_short": "춘천",
   "hs6": "9022",
+  "national_only": "",
   "latest_month": "2026-10"
  },
  {
@@ -87,6 +95,18 @@
   "region": "경기도 평택시",
   "region_short": "평택",
   "hs6": "902190",
+  "national_only": "",
   "latest_month": "2026-10"
+ },
+ {
+  "id": "cosmetics-3304",
+  "company": "전국",
+  "product": "미용·메이크업·기초화장품류 (HS 3304 전체: 330410·20·30·91·99)",
+  "product_name": "기초화장품",
+  "region": "전국",
+  "region_short": "전국",
+  "hs6": "3304",
+  "national_only": true,
+  "latest_month": "2026-11"
  }
 ]
