@@ -68,7 +68,10 @@ def fetch_tracker(t, last_ym):
     for s, e in periods(t["start_year"], last_ym):
         print(f"[{t['id']}] {s}~{e}")
         for sido in sorted({r["sido_cd"] for r in regs}):
-            sgg_items = call(SGG_URL, {"strtYymm": s, "endYymm": e, "HsSgn": t["hs6"], "sidoCd": sido})
+            # 시군구 API는 HS 6단위만 지원 → 4단위 트래커는 sgg_hs 목록의 6단위 코드별로 받아 합산
+            sgg_items = []
+            for hs in t.get("sgg_hs") or [t["hs6"]]:
+                sgg_items += call(SGG_URL, {"strtYymm": s, "endYymm": e, "HsSgn": hs, "sidoCd": sido})
             got = sorted({ym_key(i.findtext("priodTitle") or "") for i in sgg_items})
             print(f"  SGG sido={sido} rows={len(sgg_items)} months={got[0] if got else '-'}~{got[-1] if got else '-'} ({len(got)})")
             for it in sgg_items:
@@ -81,7 +84,7 @@ def fetch_tracker(t, last_ym):
                         v = round(num(it.findtext("expUsdAmt")) * 1000)
                         by_region[r["short"]][k] = by_region[r["short"]].get(k, 0) + v
                         region[k] = region.get(k, 0) + v
-        for it in call(NITEM_URL, {"strtYymm": s, "endYymm": e, "hsSgn": t["hs6"]}):
+        for it in call(NITEM_URL, {"strtYymm": s, "endYymm": e, "hsSgn": t["hs6"]}):  # 4단위 코드도 조회 가능
             p = it.findtext("year") or ""
             if p == "총계" or "." not in p:
                 continue
