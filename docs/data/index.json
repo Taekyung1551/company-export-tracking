@@ -78,5 +78,15 @@
   "region_short": "춘천",
   "hs6": "9022",
   "latest_month": "2026-10"
+ },
+ {
+  "id": "mitech",
+  "company": "엠아이텍",
+  "product": "기타 정형외과용·인체 삽입 기기 등 (HS 902190, 스텐트 포함)",
+  "product_name": "스텐트",
+  "region": "경기도 평택시",
+  "region_short": "평택",
+  "hs6": "902190",
+  "latest_month": "2026-10"
  }
 ]
