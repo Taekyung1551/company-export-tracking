@@ -11,6 +11,7 @@ import datetime as dt
 import json
 import os
 import pathlib
+import signal
 import sys
 import time
 import xml.etree.ElementTree as ET
@@ -35,12 +36,24 @@ class ApiError(RuntimeError):
     pass
 
 
+def _alarm(signum, frame):
+    raise TimeoutError("응답 지연 120초 초과")
+
+
+signal.signal(signal.SIGALRM, _alarm)
+
+
 def call(url, params, tries=6):
     """관세청 API 호출. 서버가 연결을 자주 끊어 재시도(지수 백오프) + 호출 간 간격을 둔다."""
     for k in range(tries):
         try:
             time.sleep(0.4)
-            r = requests.get(url, params=dict(params, serviceKey=KEY), timeout=90)
+            # 서버가 응답을 끝내지 않고 붙잡는 경우가 있어 호출당 최대 120초로 강제 종료
+            signal.alarm(120)
+            try:
+                r = requests.get(url, params=dict(params, serviceKey=KEY), timeout=(15, 60))
+            finally:
+                signal.alarm(0)
             root = ET.fromstring(r.content)
             code = root.findtext(".//resultCode")
             if code in ("00", "0"):

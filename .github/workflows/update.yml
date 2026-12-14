@@ -22,6 +22,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -31,7 +32,7 @@ jobs:
       - name: Fetch customs data
         env:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-        run: python scripts/fetch.py
+        run: python -u scripts/fetch.py
       - name: Commit if changed
         run: |
           git config user.name "github-actions[bot]"
