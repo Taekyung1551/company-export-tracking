@@ -60,7 +60,8 @@ async function load() {
   const nav = document.getElementById("nav");
   idx.forEach((t, i) => {
     const b = document.createElement("button");
-    b.textContent = `${t.region_short} (${t.company}) ${t.hs6} (${t.product_name || t.product})`;
+    b.textContent = t.national_only ? `전국 ${t.hs6} (${t.product_name || t.product})`
+                                    : `${t.region_short} (${t.company}) ${t.hs6} (${t.product_name || t.product})`;
     b.onclick = () => { [...nav.children].forEach(x => x.classList.remove("on")); b.classList.add("on"); show(t.id); };
     nav.appendChild(b);
     if (i === 0) b.click();
@@ -148,9 +149,9 @@ async function show(id) {
   const d = await (await fetch(`data/${id}.json`, {cache:"no-store"})).json();
   const main = document.getElementById("main");
   main.innerHTML = `
-    <div class="title"><mark>${d.company} -${d.region.replace("특별시","").replace("광역시","")}</mark></div>
+    <div class="title"><mark>${d.national_only ? `전국 · ${d.product_name}` : `${d.company} -${d.region.replace("특별시","").replace("광역시","")}`}</mark></div>
     <div class="meta">HS ${d.hs6} · ${d.product} · 최신 ${d.latest_month} · 업데이트 ${d.updated_at}</div>
-    <div class="tabs"><button data-m="region" class="on">${d.region_short}</button>${Object.keys(d.region_breakdown || {}).map(s => `<button data-m="sub:${s}">${s}</button>`).join("")}<button data-m="national">전국</button><button data-m="country">국가별 (전국)</button><button data-m="price">전국-단가</button></div>
+    <div class="tabs">${d.national_only ? "" : `<button data-m="region" class="on">${d.region_short}</button>`}${Object.keys(d.region_breakdown || {}).map(s => `<button data-m="sub:${s}">${s}</button>`).join("")}<button data-m="national">전국</button><button data-m="country">국가별 (전국)</button><button data-m="price">전국-단가</button></div>
     <div id="tbl"></div>
     <div class="charts" id="chartsBox">
       <div class="card"><h3 id="h1"></h3><canvas id="c1" height="90"></canvas></div>
@@ -178,7 +179,7 @@ async function show(id) {
     pick(sel.value);
   };
   main.querySelectorAll(".tabs button").forEach(b => b.onclick = () => render(b.dataset.m));
-  render("region");
+  render(d.national_only ? "national" : "region");
 }
 
 // ---- 전국 단가($/kg) = 전국 수출금액 / 전국 순중량. 중량 자체는 표시하지 않는다 ----

@@ -116,12 +116,19 @@ def fetch_tracker(t, last_ym, from_year=None):
                 c = by_country.setdefault(cc, {})
                 c[ym_key(p)] = c.get(ym_key(p), 0) + v
     # 두 API의 공표 시점이 다를 수 있어(전국이 먼저 나오는 경우) 둘 다 있는 월까지만 사용
-    latest = min(max(sgg_months, default=""), max(national, default="")) or None
+    if t.get("national_only"):
+        # 전국 전용 트래커: 지역 조회 없이 전국 수치를 그대로 사용
+        region = dict(national)
+        latest = max(national, default="") or None
+    else:
+        latest = min(max(sgg_months, default=""), max(national, default="")) or None
     return region, national, latest, by_country, names, by_region, nat_wgt
 
 
 def regions_of(t):
     """단일 지역(sido_cd/region) 또는 복수 지역(regions 목록) 설정을 공통 형식으로."""
+    if t.get("national_only"):
+        return []
     if t.get("regions"):
         return t["regions"]
     return [{"sido_cd": t["sido_cd"], "region": t["region"], "short": t["region_short"]}]
@@ -143,7 +150,7 @@ def main():
         path = ROOT / "docs" / "data" / f"{t['id']}.json"
         # 설정이 같고 저장본이 있으면 최근 2개년만 다시 받는다(관세청 정정은 주로 최근분). 설정이 바뀌면 전체 재수집
         # schema: 저장 구조가 바뀌면 올려서 전체 재수집 (2 = 전국 중량 추가)
-        sig = json.dumps({"schema": 2} | {k: t.get(k) for k in ("hs6", "sgg_hs", "regions", "sido_cd", "region", "start_year")},
+        sig = json.dumps({"schema": 2} | {k: t.get(k) for k in ("hs6", "sgg_hs", "regions", "sido_cd", "region", "start_year", "national_only")},
                          ensure_ascii=False, sort_keys=True)
         saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
         incremental = bool(saved) and saved.get("config_sig") == sig
@@ -157,7 +164,7 @@ def main():
             failed.append(t["id"])
             if path.exists():
                 old = json.loads(path.read_text(encoding="utf-8"))
-                index.append({k: t.get(k, "") for k in ("id", "company", "product", "product_name", "region", "region_short", "hs6")}
+                index.append({k: t.get(k, "") for k in ("id", "company", "product", "product_name", "region", "region_short", "hs6", "national_only")}
                              | {"latest_month": old.get("latest_month")})
             continue
         if incremental:
@@ -224,7 +231,7 @@ def main():
             },
         }
         path.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-        index.append({k: t.get(k, "") for k in ("id", "company", "product", "product_name", "region", "region_short", "hs6")} | {"latest_month": latest})
+        index.append({k: t.get(k, "") for k in ("id", "company", "product", "product_name", "region", "region_short", "hs6", "national_only")} | {"latest_month": latest})
         print(f"[{t['id']}] saved, latest={latest}")
 
     (ROOT / "docs" / "data" / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")

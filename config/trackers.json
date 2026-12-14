@@ -155,5 +155,16 @@
     "region": "경기도 평택시",
     "region_short": "평택",
     "start_year": 2018
+  },
+  {
+    "id": "cosmetics-3304",
+    "company": "전국",
+    "product_name": "기초화장품",
+    "product": "미용·메이크업·기초화장품류 (HS 3304 전체: 330410·20·30·91·99)",
+    "hs6": "3304",
+    "national_only": true,
+    "region": "전국",
+    "region_short": "전국",
+    "start_year": 2018
   }
 ]
