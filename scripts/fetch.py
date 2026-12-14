@@ -31,9 +31,15 @@ def num(s):
         return 0.0
 
 
-def call(url, params, tries=3):
+class ApiError(RuntimeError):
+    pass
+
+
+def call(url, params, tries=6):
+    """관세청 API 호출. 서버가 연결을 자주 끊어 재시도(지수 백오프) + 호출 간 간격을 둔다."""
     for k in range(tries):
         try:
+            time.sleep(0.4)
             r = requests.get(url, params=dict(params, serviceKey=KEY), timeout=90)
             root = ET.fromstring(r.content)
             code = root.findtext(".//resultCode")
@@ -43,9 +49,9 @@ def call(url, params, tries=3):
             raise RuntimeError(f"resultCode={code} {msg}")
         except Exception as e:  # noqa: BLE001
             err = str(e).replace(KEY, "***") if KEY else str(e)
-            print(f"  retry {k + 1}/{tries}: {err}")
-            time.sleep(5 * (k + 1))
-    raise SystemExit(f"API 호출 실패: {url.split('/')[-1]} {params}")
+            print(f"  retry {k + 1}/{tries}: {err[:200]}")
+            time.sleep(min(60, 5 * 2 ** k))
+    raise ApiError(f"API 호출 실패: {url.split('/')[-1]} " + str({k: v for k, v in params.items() if k != 'serviceKey'}))
 
 
 def periods(start_year, last_ym):
@@ -118,9 +124,20 @@ def main():
 
     (ROOT / "docs" / "data").mkdir(parents=True, exist_ok=True)
     index = []
+    failed = []
     for t in trackers:
-        region, national, latest, by_country, names, by_region = fetch_tracker(t, last_ym)
         path = ROOT / "docs" / "data" / f"{t['id']}.json"
+        try:
+            region, national, latest, by_country, names, by_region = fetch_tracker(t, last_ym)
+        except ApiError as e:
+            # 한 트래커가 실패해도 나머지는 계속 업데이트. 실패한 트래커는 이전 저장본을 그대로 둔다
+            print(f"::warning::[{t['id']}] 수집 실패, 이전 데이터 유지: {e}")
+            failed.append(t["id"])
+            if path.exists():
+                old = json.loads(path.read_text(encoding="utf-8"))
+                index.append({k: t.get(k, "") for k in ("id", "company", "product", "product_name", "region", "region_short", "hs6")}
+                             | {"latest_month": old.get("latest_month")})
+            continue
         # API가 간헐적으로 최근 월을 빠뜨려 응답하는 경우가 있어, 이전 저장분보다 최신월이 후퇴하면 이전 값으로 보완
         if path.exists():
             old = json.loads(path.read_text(encoding="utf-8"))
@@ -164,6 +181,8 @@ def main():
         print(f"[{t['id']}] saved, latest={latest}")
 
     (ROOT / "docs" / "data" / "index.json").write_text(json.dumps(index, ensure_ascii=False, indent=1), encoding="utf-8")
+    if failed:
+        print(f"::warning::수집 실패 트래커(다음 예약 실행에서 재시도): {', '.join(failed)}")
 
 
 if __name__ == "__main__":
