@@ -166,5 +166,27 @@
     "region": "전국",
     "region_short": "전국",
     "start_year": 2018
+  },
+  {
+    "id": "jinkostech",
+    "company": "진코스텍",
+    "product_name": "기타 화장품류",
+    "product": "기타 조제 향료·화장품류 (HS 330790)",
+    "hs6": "330790",
+    "sido_cd": "41",
+    "region": "경기도 시흥시",
+    "region_short": "시흥",
+    "start_year": 2018
+  },
+  {
+    "id": "national-330790",
+    "company": "전국",
+    "product_name": "기타 화장품류",
+    "product": "기타 조제 향료·화장품류 (HS 330790)",
+    "hs6": "330790",
+    "national_only": true,
+    "region": "전국",
+    "region_short": "전국",
+    "start_year": 2018
   }
 ]
