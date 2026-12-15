@@ -130,5 +130,16 @@
   "hs6": "330790",
   "national_only": true,
   "latest_month": "2026-11"
+ },
+ {
+  "id": "nextbiomedical",
+  "company": "넥스트바이오메디컬",
+  "product": "멸균 봉합재·유착방지제·지혈재 등 (HS 300610)",
+  "product_name": "지혈재·유착방지제 등",
+  "region": "인천광역시",
+  "region_short": "인천",
+  "hs6": "300610",
+  "national_only": "",
+  "latest_month": "2026-11"
  }
 ]
