@@ -188,5 +188,16 @@
     "region": "전국",
     "region_short": "전국",
     "start_year": 2018
+  },
+  {
+    "id": "nextbiomedical",
+    "company": "넥스트바이오메디컬",
+    "product_name": "지혈재·유착방지제 등",
+    "product": "멸균 봉합재·유착방지제·지혈재 등 (HS 300610)",
+    "hs6": "300610",
+    "sido_cd": "28",
+    "region": "인천광역시",
+    "region_short": "인천",
+    "start_year": 2018
   }
 ]
