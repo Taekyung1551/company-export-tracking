@@ -26,3 +26,8 @@
 - 전국: 관세청_품목별 국가별 수출입실적, 국가코드 생략 시 전 국가 합계(달러)
 - 두 API 모두 1회 조회 1년 이내 → 연도별로 나눠 호출. 정정 반영을 위해 매 실행마다 전체 기간을 다시 받음
 - 인증키는 저장소 Secret `DATA_GO_KR_KEY` (Decoding 키)
+
+## 외국인 의료소비 (한국관광 데이터랩)
+
+- `scripts/fetch_medical.py` → `docs/data/medical-tour.json` (진료과목 8종 × 글로벌+25개국, 2020-01~, 단위 백만원)
+- 워크플로 `.github/workflows/medical.yml`: 매월 10~22일 11:00 KST 확인. 데이터랩 화면이 쓰는 JSON 엔드포인트(`/visualize/getTempleteData.do`, qid `BY_TH_MEDIC_003_001_AMT`)를 호출하므로 사이트 개편 시 수정이 필요할 수 있음.
