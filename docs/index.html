@@ -66,7 +66,7 @@ async function load() {
                                     : `${t.region_short} (${t.company}) ${t.hs6} (${t.product_name || t.product})`;
     b.onclick = () => { [...nav.children].forEach(x => x.classList.remove("on")); b.classList.add("on"); show(t.id); };
     nav.appendChild(b);
-    if (i === 0) b.click();
+    if (i === 0 && location.hash !== "#medical") b.click();
   });
   const mb = document.createElement("button");
   mb.textContent = "외국인 의료소비 (진료과목·국가별)"; mb.className = "med";
