@@ -1,0 +1,46 @@
+name: Update medical tourism data
+
+on:
+  schedule:
+    # 데이터랩 의료관광 월간 데이터는 매월 중순 전후 갱신 → 10~22일 매일 11:00 KST 확인
+    - cron: "0 2 10-22 * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/fetch_medical.py"
+      - ".github/workflows/medical.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-medical
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Fetch datalab medical tourism data
+        run: python -u scripts/fetch_medical.py
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/medical-tour.json
+          if git diff --cached --quiet; then
+            echo "No data change."
+          else
+            git commit -m "Update medical tourism data ($(date -u +%Y-%m-%d))"
+            for i in 1 2 3; do
+              git pull --rebase -X theirs origin main && git push && break
+              sleep 10
+            done
+          fi
