@@ -9,7 +9,7 @@
  "region_short": "전국",
  "start_year": 2018,
  "config_sig": "{\"hs6\": \"330790\", \"national_only\": true, \"region\": \"전국\", \"regions\": null, \"schema\": 2, \"sgg_hs\": null, \"sido_cd\": null, \"start_year\": 2018}",
- "updated_at": "2026-12-22 10:58 KST",
+ "updated_at": "2026-12-23 15:25 KST",
  "latest_month": "2026-11",
  "unit": "USD (수출 FOB, 지역 데이터는 천 달러 단위 반올림)",
  "region_monthly": {

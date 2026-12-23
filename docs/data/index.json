@@ -22,6 +22,17 @@
   "latest_month": "2026-11"
  },
  {
+  "id": "hugel-filler",
+  "company": "휴젤",
+  "product": "HS 330499 (기타 기초화장품류 · HS 해설서상 주름제거·피내 주사용 젤 = 필러 포함)",
+  "product_name": "필러",
+  "region": "강원특별자치도 춘천시",
+  "region_short": "춘천",
+  "hs6": "330499",
+  "national_only": "",
+  "latest_month": "2026-11"
+ },
+ {
   "id": "medytox",
   "company": "메디톡스",
   "product": "HS 300249 (보툴리눔 톡신 등 · 톡신 세부코드 3002.49.1000 포함). 2022년 HS 개정으로 신설",
