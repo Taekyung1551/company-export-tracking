@@ -1,0 +1,46 @@
+name: Update Brazil import data
+
+on:
+  schedule:
+    # 브라질 월간 통계는 매월 초(영업일 기준 4~6일경) 공표 → 3~15일 매일 11:20 KST 확인
+    - cron: "20 2 3-15 * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/fetch_brazil.py"
+      - ".github/workflows/brazil.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-brazil
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - name: Fetch Comex Stat data
+        run: python -u scripts/fetch_brazil.py
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data/brazil-toxin.json
+          if git diff --cached --quiet; then
+            echo "No data change."
+          else
+            git commit -m "Update Brazil import data ($(date -u +%Y-%m-%d))"
+            for i in 1 2 3; do
+              git pull --rebase -X theirs origin main && git push && break
+              sleep 10
+            done
+          fi
