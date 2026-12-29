@@ -158,7 +158,7 @@ async function show(id) {
   main.innerHTML = `
     <div class="title"><mark>${d.national_only ? `전국 · ${d.product_name}` : `${d.company} -${d.region.replace("특별시","").replace("광역시","")}`}</mark></div>
     <div class="meta">HS ${d.hs6} · ${d.product} · 최신 ${d.latest_month} · 업데이트 ${d.updated_at}</div>
-    <div class="tabs">${d.national_only ? "" : `<button data-m="region" class="on">${d.region_short}</button>`}${Object.keys(d.region_breakdown || {}).map(s => `<button data-m="sub:${s}">${s}</button>`).join("")}<button data-m="national">전국</button><button data-m="country">국가별 (전국)</button><button data-m="price">전국-단가</button></div>
+    <div class="tabs">${d.national_only ? "" : `<button data-m="region" class="on">${d.region_short}</button>`}${Object.keys(d.region_breakdown || {}).map(s => `<button data-m="sub:${s}">${s}</button>`).join("")}<button data-m="national">전국</button><button data-m="country">국가별 (전국)</button><button data-m="price">전국-단가</button>${d.id === "inbody" ? `<button data-m="ship">경쟁사 미국 선적 비교</button>` : ""}</div>
     <div id="tbl"></div>
     <div class="charts" id="chartsBox">
       <div class="card"><h3 id="h1"></h3><canvas id="c1" height="90"></canvas></div>
@@ -175,6 +175,7 @@ async function show(id) {
     if (m === "region") { tbl.innerHTML = table(d, m); return drawCharts(d, d.region_monthly, d.region_short, true); }
     if (m === "national") { tbl.innerHTML = table(d, m); return drawCharts(d, d.national_monthly, "전국", false); }
     if (m === "price") { tbl.innerHTML = priceTable(d); return drawPriceCharts(d); }
+    if (m === "ship") { tbl.innerHTML = "<p class=\"meta\">불러오는 중…</p>"; return showShip(tbl); }
     tbl.innerHTML = countryView(d);
     const sel = tbl.querySelector("#ccSel"), box = tbl.querySelector("#ccTbl");
     const pick = cc => {
@@ -277,6 +278,44 @@ function drawCharts(d, monthly, label, withShare) {
                 ...(withShare ? { y1: { position: "right", min: 0, max: 1, grid: { drawOnChartArea: false }, ticks: { callback: v => pct(v) } } } : {}) } }
   }));
 }
+
+// ---- 경쟁사 미국 선적 비교 (ImportYeti 수출자 프로필, 해상 B/L 건수) ----
+const SHIP_COL = { InBody: "#2b5fd9", Tanita: "#c0392b", Seca: "#e0a100" };
+async function showShip(tbl) {
+  const S = await (await fetch("data/us-shipments.json", { cache: "no-store" })).json();
+  const cs = S.companies;
+  const years = [...new Set(cs.flatMap(c => Object.keys(c.monthly).map(k => +k.slice(0, 4))))].sort();
+  const ly = years[years.length - 1];
+  const yr = (c, y) => Object.entries(c.monthly).filter(([k]) => +k.slice(0, 4) === y).reduce((a, [, v]) => a + v, 0);
+  let h = `<div class="meta">미국향 해상 B/L 건수 (연도별) · ${S.note} 동기화 ${S.synced} · ${ly}년은 ${S.synced.slice(5).replace("-", "/")}까지.</div>`;
+  h += `<div class="wrap"><table><thead><tr><th class="lbl">건수</th>${years.map(y => `<th>${y}${y === ly ? "*" : ""}</th>`).join("")}<th>누적</th><th>건당 평균 TEU</th></tr></thead><tbody>`;
+  for (const c of cs) {
+    h += `<tr><td class="lbl" style="color:${SHIP_COL[c.id] || "inherit"}">${c.label}</td>${years.map(y => `<td>${yr(c, y)}</td>`).join("")}` +
+         `<td><b>${Object.values(c.monthly).reduce((a, b) => a + b, 0)}</b></td><td>${c.teu_per_shipment ?? ""}</td></tr>`;
+  }
+  h += `</tbody></table></div><div class="meta" style="margin-top:6px">해상 운송만 포함(항공 제외). 각 사 대표 수출자 프로필 1개 기준(별칭 표기분 미포함). 시작월: 인바디 2015-03, 타니타 2015-01, 세카 2015-04. 건당 평균 TEU는 전 기간 평균(프로필 표시값).</div>`;
+  tbl.innerHTML = h;
+
+  charts.forEach(x => x.destroy()); charts = [];
+  document.getElementById("h1").textContent = `연간 미국향 해상 B/L 건수 (${ly}년은 부분 연도)`;
+  charts.push(new Chart(document.getElementById("c1"), {
+    type: "line",
+    data: { labels: years.map(String), datasets: cs.map(c => ({ label: c.label, data: years.map(y => yr(c, y)),
+      borderColor: SHIP_COL[c.id], backgroundColor: SHIP_COL[c.id], borderWidth: c.id === "InBody" ? 3 : 2, tension: .15 })) },
+    options: { plugins: { tooltip: { mode: "index", intersect: false } }, scales: { y: { beginAtZero: true, title: { display: true, text: "건" } } } }
+  }));
+  const months = [...new Set(cs.flatMap(c => Object.keys(c.monthly)))].sort();
+  const roll = c => months.map((m, i) => i < 11 ? null : months.slice(i - 11, i + 1).reduce((a, k) => a + (c.monthly[k] || 0), 0));
+  const start = months.indexOf(`${ly - 5}-01`);
+  document.getElementById("h2").textContent = `최근 12개월 누적 B/L 건수 (월별 이동합계)`;
+  charts.push(new Chart(document.getElementById("c2"), {
+    type: "line",
+    data: { labels: months.slice(start), datasets: cs.map(c => ({ label: c.label, data: roll(c).slice(start), pointRadius: 0,
+      borderColor: SHIP_COL[c.id], backgroundColor: SHIP_COL[c.id], borderWidth: c.id === "InBody" ? 3 : 2, tension: .2 })) },
+    options: { plugins: { tooltip: { mode: "index", intersect: false } }, scales: { y: { beginAtZero: true, title: { display: true, text: "건 (12M 합계)" } } } }
+  }));
+}
+
 // ---- 외국인 의료소비 (한국관광 데이터랩 · 의료관광 현황) ----
 const MAIN4 = ["성형외과", "피부과", "약국"];
 const MED_COL = { "성형외과": "#c56b8a", "피부과": "#2b5fd9", "약국": "#e0a100", "기타": "#b8b6ad" };
