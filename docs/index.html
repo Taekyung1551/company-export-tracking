@@ -158,7 +158,7 @@ async function show(id) {
   main.innerHTML = `
     <div class="title"><mark>${d.national_only ? `전국 · ${d.product_name}` : `${d.company} -${d.region.replace("특별시","").replace("광역시","")}`}</mark></div>
     <div class="meta">HS ${d.hs6} · ${d.product} · 최신 ${d.latest_month} · 업데이트 ${d.updated_at}</div>
-    <div class="tabs">${d.national_only ? "" : `<button data-m="region" class="on">${d.region_short}</button>`}${Object.keys(d.region_breakdown || {}).map(s => `<button data-m="sub:${s}">${s}</button>`).join("")}<button data-m="national">전국</button><button data-m="country">국가별 (전국)</button><button data-m="price">전국-단가</button>${d.id === "inbody" ? `<button data-m="ship">경쟁사 미국 선적 비교</button>` : ""}</div>
+    <div class="tabs">${d.national_only ? "" : `<button data-m="region" class="on">${d.region_short}</button>`}${Object.keys(d.region_breakdown || {}).map(s => `<button data-m="sub:${s}">${s}</button>`).join("")}<button data-m="national">전국</button><button data-m="country">국가별 (전국)</button><button data-m="price">전국-단가</button>${d.id === "inbody" ? `<button data-m="ship">경쟁사 미국 선적 비교</button>` : ""}${d.id === "hs300249-chuncheon" ? `<button data-m="brazil">브라질 국가별 수입트렌드</button>` : ""}</div>
     <div id="tbl"></div>
     <div class="charts" id="chartsBox">
       <div class="card"><h3 id="h1"></h3><canvas id="c1" height="90"></canvas></div>
@@ -175,6 +175,7 @@ async function show(id) {
     if (m === "region") { tbl.innerHTML = table(d, m); return drawCharts(d, d.region_monthly, d.region_short, true); }
     if (m === "national") { tbl.innerHTML = table(d, m); return drawCharts(d, d.national_monthly, "전국", false); }
     if (m === "price") { tbl.innerHTML = priceTable(d); return drawPriceCharts(d); }
+    if (m === "brazil") { tbl.innerHTML = "<p class=\"meta\">불러오는 중…</p>"; return showBrazil(tbl, d, () => tbl.isConnected && main.querySelector(".tabs button.on")?.dataset.m === "brazil"); }
     if (m === "ship") { tbl.innerHTML = "<p class=\"meta\">불러오는 중…</p>"; return showShip(tbl); }
     tbl.innerHTML = countryView(d);
     const sel = tbl.querySelector("#ccSel"), box = tbl.querySelector("#ccTbl");
@@ -313,6 +314,87 @@ async function showShip(tbl) {
     data: { labels: months.slice(start), datasets: cs.map(c => ({ label: c.label, data: roll(c).slice(start), pointRadius: 0,
       borderColor: SHIP_COL[c.id], backgroundColor: SHIP_COL[c.id], borderWidth: c.id === "InBody" ? 3 : 2, tension: .2 })) },
     options: { plugins: { tooltip: { mode: "index", intersect: false } }, scales: { y: { beginAtZero: true, title: { display: true, text: "건 (12M 합계)" } } } }
+  }));
+}
+
+// ---- 브라질 국가별 수입트렌드 (Comex Stat NCM 3002.49.92, 단가 $1,000~3,000/kg 국가) ----
+const BR_CC = [["United Kingdom", "영국", "#e0a100"], ["South Korea", "한국", "#2b5fd9"], ["Germany", "독일", "#7a9a6b"], ["Ireland", "아일랜드", "#b8b6ad"]];
+const BR_START = 2023, BR_LO = 1000, BR_HI = 3000;
+async function showBrazil(tbl, d, active) {
+  let B;
+  try {
+    const r = await fetch("data/brazil-toxin.json", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    B = await r.json();
+  } catch (e) { if (active()) tbl.innerHTML = `<p class="meta">브라질 데이터를 불러오지 못했습니다 (${e.message}).</p>`; return; }
+  if (!active()) return;
+  const [ly, lm] = B.latest_month.split("-").map(Number);
+  const years = []; for (let y = BR_START; y <= ly; y++) years.push(y);
+  const sum = (o, upto) => Object.entries(o || {}).filter(([m]) => +m <= upto).reduce((a, [, v]) => a + v, 0);
+  const rows = BR_CC.map(([id, name, col]) => ({ id, name, col, by: byYear(B.countries[id].fob), kg: byYear(B.countries[id].kg) }))
+    .sort((a, b) => sum(b.by[ly], lm) - sum(a.by[ly], lm));
+  const all = (y, upto) => rows.reduce((a, r) => a + sum(r.by[y], upto), 0);
+  const yl = y => y === ly && lm < 12 ? `${y} (${lm}M)` : String(y);
+  const partial = lm < 12;
+
+  let h = `<div class="meta">브라질의 국가별 톡신 수입액 (FOB, USD) · NCM ${B.ncm} 인체용 · 수입 단가 $1,000~3,000/kg 국가만 · 최신 ${B.latest_month} · 출처 ${B.source}</div>`;
+  h += `<div class="wrap"><table><thead><tr><th class="lbl">원산지</th>${years.map(y => `<th>${yl(y)}</th>`).join("")}${partial ? `<th>${ly - 1} ${lm}M</th>` : ""}<th>YoY</th><th>비중</th></tr></thead><tbody>`;
+  const line = (name, f, cls) => `<tr${cls}><td class="lbl">${name}</td>${years.map(y => `<td>${fmt(f(y, 12))}</td>`).join("")}${partial ? `<td>${fmt(f(ly - 1, lm))}</td>` : ""}${yoyTd(f(ly, lm) / f(ly - 1, lm) - 1)}<td>${pct(f(ly, lm) / all(ly, lm))}</td></tr>`;
+  for (const r of rows) h += line(r.name, (y, u) => sum(r.by[y], u), r.name === "한국" ? ' class="ytd"' : "");
+  h += line("합계", all, ' class="sum"') + `</tbody></table></div>`;
+
+  // 단가 기준에서 벗어나거나 새로 들어온 국가가 있으면 화면에 알린다
+  const price = id => { const c = B.countries[id]; const w = sum(byYear(c.kg)[ly], lm); return w ? sum(byYear(c.fob)[ly], lm) / w : null; };
+  const inR = p => p != null && p >= BR_LO && p <= BR_HI;
+  const out = lm < 3 ? [] : rows.filter(r => !inR(price(r.id))).map(r => r.name);
+  const neu = lm < 3 ? [] : Object.keys(B.countries).filter(id => !BR_CC.some(c => c[0] === id) && inR(price(id)) && sum(byYear(B.countries[id].fob)[ly], lm) > 1e6);
+  if (out.length || neu.length) h += `<div class="meta" style="margin-top:6px;color:#c0392b">단가 기준 점검 필요 (${ly} ${lm}M):${out.length ? ` 범위 이탈 ${out.join(", ")}.` : ""}${neu.length ? ` 신규 충족 ${neu.join(", ")}.` : ""}</div>`;
+
+  // 한국 수출(관세청) vs 브라질 수입(Comex Stat): 두 통계가 모두 있는 달까지만 비교
+  const kr = B.countries["South Korea"].fob, ex = d.national_by_country?.BR?.monthly || {};
+  const last = [B.latest_month, d.latest_month].sort()[0], [cy, cm] = last.split("-").map(Number);
+  const E = byYear(ex), K = byYear(kr), cys = []; for (let y = 2022; y <= cy; y++) cys.push(y);
+  const upto = y => y === cy ? cm : 12;
+  const cl = y => y === cy && cm < 12 ? `${y} (${cm}M)` : String(y);
+  h += `<div class="meta" style="margin:18px 0 6px">한국의 브라질향 수출 (관세청 HS ${d.hs6}) vs 브라질의 한국산 수입 · ${last}까지 · USD</div>`;
+  h += `<div class="wrap"><table><thead><tr><th class="lbl">$</th>${cys.map(y => `<th>${cl(y)}</th>`).join("")}<th>${cm}M YoY</th></tr></thead><tbody>`;
+  for (const [n, o] of [["한국 수출", E], ["브라질 수입", K]])
+    h += `<tr><td class="lbl">${n}</td>${cys.map(y => `<td>${fmt(sum(o[y], upto(y)))}</td>`).join("")}${yoyTd(sum(o[cy], cm) / sum(o[cy - 1], cm) - 1)}</tr>`;
+  h += `<tr class="sum"><td class="lbl">수입 / 수출</td>${cys.map(y => `<td>${pct(sum(K[y], upto(y)) / sum(E[y], upto(y)))}</td>`).join("")}<td></td></tr></tbody></table></div>`;
+
+  h += `<div style="margin:16px 0 8px">국가별 월별: <select id="brSel">${rows.map(r => `<option value="${r.id}"${r.name === "한국" ? " selected" : ""}>${r.name}</option>`).join("")}</select></div><div id="brTbl"></div>`;
+  h += `<div class="meta" style="margin-top:8px">톡신 전용 코드가 아니어서 다른 인체용 품목이 일부 섞일 수 있습니다. 이탈리아·스위스·미국은 단가 기준으로 제외. 2022년 한국산은 개정 전 코드(3002.90.92) 신고분을 합산. 수출 후 브라질 통관까지 약 1개월 시차가 있습니다.</div>`;
+  tbl.innerHTML = h;
+
+  const sel = tbl.querySelector("#brSel");
+  const monthly = () => {
+    const r = rows.find(x => x.id === sel.value);
+    let t = `<div class="wrap"><table><thead><tr><th class="lbl">$</th>${years.map(y => `<th>${y}</th>`).join("")}</tr></thead><tbody>`;
+    for (let m = 1; m <= 12; m++) t += `<tr><td class="lbl">${m}</td>${years.map(y => {
+      const has = !(y === ly && m > lm); return `<td class="${y === ly && m === lm ? "latest" : ""}">${has ? fmt(r.by[y]?.[m] ?? 0) : ""}</td>`; }).join("")}</tr>`;
+    t += `<tr class="gap"><td colspan="${years.length + 1}"></td></tr>`;
+    t += `<tr class="sum"><td class="lbl">Total</td>${years.map(y => `<td>${fmt(sum(r.by[y], 12))}</td>`).join("")}</tr>`;
+    t += `<tr class="ytd"><td class="lbl">${lm}M</td>${years.map(y => `<td>${fmt(sum(r.by[y], lm))}</td>`).join("")}</tr>`;
+    tbl.querySelector("#brTbl").innerHTML = t + `</tbody></table></div>`;
+  };
+  sel.onchange = monthly; monthly();
+
+  charts.forEach(x => x.destroy()); charts = [];
+  const usdM = v => `$${(v / 1e6).toFixed(0)}M`, tip = { callbacks: { label: c => `${c.dataset.label}: $${fmt(c.raw)}` } };
+  document.getElementById("h1").textContent = `브라질 톡신 수입액 · 국가별 연도 추이`;
+  charts.push(new Chart(document.getElementById("c1"), {
+    type: "bar",
+    data: { labels: years.map(yl), datasets: rows.map(r => ({ label: r.name, data: years.map(y => sum(r.by[y], 12)), backgroundColor: r.col })) },
+    options: { plugins: { tooltip: tip }, scales: { y: { ticks: { callback: usdM } } } }
+  }));
+  const ms = Object.keys(kr).concat(Object.keys(ex)).filter((m, i, a) => a.indexOf(m) === i && m <= last).sort().slice(-24);
+  document.getElementById("h2").textContent = `월별 한국 수출 vs 브라질 수입 · 최근 ${ms.length}개월`;
+  charts.push(new Chart(document.getElementById("c2"), {
+    type: "line",
+    data: { labels: ms, datasets: [
+      { label: "한국 수출 (관세청)", data: ms.map(m => ex[m] ?? 0), borderColor: "#2b5fd9", backgroundColor: "#2b5fd9", borderWidth: 2.5, tension: .15 },
+      { label: "브라질 수입 (Comex Stat)", data: ms.map(m => kr[m] ?? 0), borderColor: "#e0a100", backgroundColor: "#e0a100", borderWidth: 2.5, borderDash: [6, 4], tension: .15 }] },
+    options: { interaction: { mode: "index", intersect: false }, plugins: { tooltip: tip }, scales: { y: { beginAtZero: true, ticks: { callback: usdM } } } }
   }));
 }
 

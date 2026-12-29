@@ -31,3 +31,9 @@
 
 - `scripts/fetch_medical.py` → `docs/data/medical-tour.json` (진료과목 8종 × 글로벌+25개국, 2020-01~, 단위 백만원)
 - 워크플로 `.github/workflows/medical.yml`: 매월 10~22일 11:00 KST 확인. 데이터랩 화면이 쓰는 JSON 엔드포인트(`/visualize/getTempleteData.do`, qid `BY_TH_MEDIC_003_001_AMT`)를 호출하므로 사이트 개편 시 수정이 필요할 수 있음.
+
+## 브라질 국가별 수입트렌드 (Comex Stat)
+
+- `scripts/fetch_brazil.py` → `docs/data/brazil-toxin.json` (NCM 3002.49.92, 국가별 월별 FOB·중량, 2022-01~). 휴젤 톡신 페이지의 탭에서 표시
+- 워크플로 `.github/workflows/brazil.yml`: 매월 3~15일 11:20 KST 확인, 변경이 있을 때만 커밋
+- 표시 국가는 수입 단가 $1,000~3,000/kg 기준으로 고정(영국·한국·독일·아일랜드, 2023년~). 기준을 벗어나거나 새로 충족하는 국가가 생기면 탭에 경고 문구가 표시됨 → `docs/index.html`의 `BR_CC` 수정
