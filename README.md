@@ -37,3 +37,9 @@
 - `scripts/fetch_brazil.py` → `docs/data/brazil-toxin.json` (NCM 3002.49.92, 국가별 월별 FOB·중량, 2022-01~). 휴젤 톡신 페이지의 탭에서 표시
 - 워크플로 `.github/workflows/brazil.yml`: 매월 3~15일 11:20 KST 확인, 변경이 있을 때만 커밋
 - 표시 국가는 수입 단가 $1,000~3,000/kg 기준으로 고정(영국·한국·독일·아일랜드, 2023년~). 기준을 벗어나거나 새로 충족하는 국가가 생기면 탭에 경고 문구가 표시됨 → `docs/index.html`의 `BR_CC` 수정
+
+## 미국·태국 수입트렌드
+
+- `scripts/fetch_us_toxin.py` → `docs/data/us-toxin.json` (UN Comtrade 공개 API, 미국의 한국산 HS 300249, 2023-01~). 미국은 다른 품목이 섞여 국가별 비교를 하지 않음
+- `scripts/fetch_thailand.py` → `docs/data/thailand-toxin.json` (태국 상무부 API, 2022-01~). 한국 = 3002.49(201+990) + 3002.90.000.990, 아일랜드 = 톡신 전용 3002.49.00.201, 독일 = 3002.90.000.990. 영국은 제외
+- 워크플로 `.github/workflows/thailand-us.yml`: 매월 6~31일 11:40 KST 확인, 변경이 있을 때만 커밋
