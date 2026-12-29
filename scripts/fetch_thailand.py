@@ -45,8 +45,8 @@ def get(year, month, code):
 def main():
     now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
     months = [(y, m) for y in range(START_YEAR, now.year + 1) for m in range(1, 13) if (y, m) < (now.year, now.month)]
-    # 최신 공표월: HS 3002 전체에 자료가 있는 마지막 달
-    while months and not get(*months[-1], "3002"):
+    # 최신 공표월: HS 3002 전체 금액이 0보다 큰 마지막 달 (미공표 월은 금액 0인 목록으로 응답한다)
+    while months and sum(float(x["value_usd"]) for x in get(*months[-1], "3002")) <= 0:
         months.pop()
     if len(months) < 48:
         sys.exit(f"공표월이 비정상적으로 적음 ({len(months)}) → 기존 파일 유지")
