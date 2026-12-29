@@ -1,0 +1,57 @@
+name: Update Thailand and US import data
+
+on:
+  schedule:
+    # 미국(Comtrade)은 매월 초중순, 태국은 매월 20일 이후 갱신 → 6~31일 매일 11:40 KST 확인
+    - cron: "40 2 6-31 * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/fetch_thailand.py"
+      - "scripts/fetch_us_toxin.py"
+      - ".github/workflows/thailand-us.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-thailand-us
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      # 한쪽이 실패해도 다른 쪽은 반영하고, 마지막에 실패를 표시한다
+      - name: Fetch Thailand MOC data
+        id: th
+        continue-on-error: true
+        run: python -u scripts/fetch_thailand.py
+      - name: Fetch US imports from Korea (UN Comtrade)
+        id: us
+        continue-on-error: true
+        run: python -u scripts/fetch_us_toxin.py
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/data
+          if git diff --cached --quiet; then
+            echo "No data change."
+          else
+            git commit -m "Update Thailand and US import data ($(date -u +%Y-%m-%d))"
+            for i in 1 2 3; do
+              git pull --rebase -X theirs origin main && git push && break
+              sleep 10
+            done
+          fi
+      - name: Report fetch failures
+        if: steps.th.outcome == 'failure' || steps.us.outcome == 'failure'
+        run: echo "Thailand=${{ steps.th.outcome }} US=${{ steps.us.outcome }}" && exit 1
