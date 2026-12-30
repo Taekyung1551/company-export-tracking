@@ -50,6 +50,7 @@
 <footer>
   지역 = 시군구별 품목별 수출실적(수출은 제조장소 우편번호 기준, 천 달러 단위 공표 → ×1,000 환산). 전국 = 품목별 국가별 수출실적 전 국가 합계(HS 6단위).
   YTD 행은 최신 연도의 집계 월수와 같은 기간으로 과거 연도를 비교합니다. 매월 공표 시 과거 수치도 정정될 수 있습니다.<br>
+  사우디 톡신 = 수출국 측 통계(Eurostat Comext 월별·EUR→USD 월평균 환율 환산, 관세청 품목별 국가별 수출, UN Comtrade)에서 사우디향 HS 300249 수출을 합산한 미러 통계.<br>
   외국인 의료소비 = 한국관광 데이터랩 '의료관광 현황'의 해외발급 신용카드 의료 결제액(원화). 기타 = 대학/종합병원·치과·안과·한의학과·한약방.
 </footer>
 <script>
@@ -66,13 +67,18 @@ async function load() {
                                     : `${t.region_short} (${t.company}) ${t.hs6} (${t.product_name || t.product})`;
     b.onclick = () => { [...nav.children].forEach(x => x.classList.remove("on")); b.classList.add("on"); show(t.id); };
     nav.appendChild(b);
-    if (i === 0 && location.hash !== "#medical") b.click();
+    if (i === 0 && !["#medical", "#saudi"].includes(location.hash)) b.click();
   });
+  const sb = document.createElement("button");
+  sb.textContent = "사우디 톡신 수입 (미러·월별)"; sb.className = "med";
+  sb.onclick = () => { [...nav.children].forEach(x => x.classList.remove("on")); sb.classList.add("on"); showSaudi(); };
+  nav.appendChild(sb);
   const mb = document.createElement("button");
   mb.textContent = "외국인 의료소비 (진료과목·국가별)"; mb.className = "med";
   mb.onclick = () => { [...nav.children].forEach(x => x.classList.remove("on")); mb.classList.add("on"); showMedical(); };
   nav.appendChild(mb);
   if (location.hash === "#medical") mb.click();
+  if (location.hash === "#saudi") sb.click();
   if (!idx.length) document.getElementById("main").innerHTML = "<p>트래커가 없습니다.</p>";
 }
 
@@ -501,6 +507,83 @@ async function showThai(tbl, d, active) {
   charts.forEach(x => x.destroy()); charts = [];
   impBar("태국 톡신 수입액 · 국가별 연도 추이", ys.map(y => y === ly && partial ? `${y} (${lm}M)` : String(y)), rows.map(r => [r.name, ys.map(y => sumTo(r.by[y], 12)), r.col]));
   impLine("태국", ex, kr, last);
+}
+
+
+// ---- 사우디 톡신 수입 (미러 통계: 수출국 측 사우디향 HS 300249 수출) ----
+const SA_MAIN = ["NL", "IE", "DE", "FR", "DK", "KR"];
+const SA_COL = { NL: "#e67e22", IE: "#27ae60", DE: "#34495e", FR: "#8e44ad", DK: "#c0392b", KR: "#2b5fd9", US: "#16a085", GB: "#7f8c8d", ETC: "#b8b6ad", EU: "#555" };
+const usdM = v => v == null ? "" : (v / 1e6).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let SA = null;
+async function showSaudi() {
+  if (!SA) SA = await (await fetch("data/saudi-toxin.json", { cache: "no-store" })).json();
+  const d = SA, cs = d.countries;
+  const main = document.getElementById("main");
+  const lat = Object.values(d.latest_by_source).sort()[0];           // 모든 출처가 공표한 마지막 달
+  const [ly, lm] = lat.split("-").map(Number);
+  const months = []; for (let y = 2022, m = 1; y * 100 + m <= ly * 100 + lm; m === 12 ? (y++, m = 1) : m++) months.push(`${y}-${String(m).padStart(2, "0")}`);
+  const named = cs.filter(c => SA_MAIN.includes(c.cc) || d.countries.indexOf(c) < 0);
+  const groups = [...SA_MAIN.map(cc => cs.find(c => c.cc === cc)).filter(Boolean).map(c => ({ id: c.cc, name: c.name, src: c.source, monthly: c.monthly }))];
+  const etc = { id: "ETC", name: "기타", src: "", monthly: {} };
+  cs.filter(c => !SA_MAIN.includes(c.cc)).forEach(c => Object.entries(c.monthly).forEach(([m, v]) => etc.monthly[m] = (etc.monthly[m] || 0) + v));
+  groups.push(etc);
+  const eu = { id: "EU", name: "EU 합계", monthly: {} };
+  cs.filter(c => c.source === "Eurostat").forEach(c => Object.entries(c.monthly).forEach(([m, v]) => eu.monthly[m] = (eu.monthly[m] || 0) + v));
+  const tot = { id: "TOT", name: "합계", monthly: {} };
+  cs.forEach(c => Object.entries(c.monthly).forEach(([m, v]) => tot.monthly[m] = (tot.monthly[m] || 0) + v));
+  const srcLine = Object.entries(d.latest_by_source).map(([k, v]) => `${k} ${v}`).join(" · ");
+  main.innerHTML = `
+    <div class="title"><mark>사우디아라비아 보툴리눔 톡신 수입 · 미러 통계 (HS 300249)</mark></div>
+    <div class="meta">수출국이 신고한 '사우디향 수출'을 역산 · 단위 백만 USD · 최신 ${srcLine} · 비교 기준월 ${lat} · 업데이트 ${d.updated_at}</div>
+    <div class="tabs" style="flex-wrap:wrap"><button data-t="cmp">국가별 비교</button>${[...groups, eu, tot].map(g => `<button data-t="${g.id}">${g.name}</button>`).join("")}</div>
+    <div id="tbl"></div>
+    <div class="charts">
+      <div class="card"><h3 id="h1"></h3><canvas id="c1" height="90"></canvas></div>
+      <div class="card"><h3 id="h2"></h3><canvas id="c2" height="80"></canvas></div>
+    </div>`;
+  const tbl = main.querySelector("#tbl");
+  const yrSum = (o, y, upto = 12) => Object.entries(o).filter(([k]) => +k.slice(0, 4) === y && +k.slice(5) <= upto && k <= lat).reduce((a, [, v]) => a + v, 0);
+  const years = []; for (let y = 2022; y <= ly; y++) years.push(y);
+  const render = t => {
+    main.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+    if (t === "cmp") {
+      const totCur = yrSum(tot.monthly, ly, lm);
+      let h = `<div class="wrap"><table><thead><tr><th class="lbl">백만 USD</th><th>출처</th>${years.map(y => `<th>${y}${y === ly ? `*` : ""}</th>`).join("")}<th>${ly - 1} ${lm}M</th><th>${ly} ${lm}M</th><th>YoY</th><th>비중</th></tr></thead><tbody>`;
+      const row = (g, cls = "") => { const a = yrSum(g.monthly, ly - 1, lm), b = yrSum(g.monthly, ly, lm);
+        return `<tr class="${cls}"><td class="lbl" style="color:${SA_COL[g.id] || "inherit"}">${g.name}</td><td>${g.src || ""}</td>${years.map(y => `<td>${usdM(yrSum(g.monthly, y))}</td>`).join("")}<td>${usdM(a)}</td><td><b>${usdM(b)}</b></td>${yoyTd(a ? b / a - 1 : null)}<td>${pct(b / totCur)}</td></tr>`; };
+      groups.forEach(g => h += row(g)); h += row(eu, "ytd"); h += row(tot, "sum");
+      h += `</tbody></table></div><div class="meta" style="margin-top:6px">* ${ly}년은 ${lm}월까지. 기타 = ${cs.filter(c => !SA_MAIN.includes(c.cc)).map(c => c.name).join("·")}. ${d.notes.comtrade ? "UN Comtrade: " + d.notes.comtrade + "." : ""}<br>
+        EU 국가는 '물품이 출고된 회원국' 기준이라 같은 브랜드라도 물류 거점이 바뀌면 국가가 바뀝니다 (예: 2024년부터 아일랜드 물량이 네덜란드로 이동). 브랜드 단위로는 EU 합계를 보는 것이 안전합니다. HS 300249에는 톡신 외 품목도 일부 섞일 수 있습니다.</div>`;
+      tbl.innerHTML = h;
+    } else {
+      const g = [...groups, eu, tot].find(x => x.id === t);
+      const s = byYear(Object.fromEntries(Object.entries(g.monthly).filter(([k]) => k <= lat)));
+      let h = `<div class="meta">${g.name} → 사우디 HS 300249 (백만 USD)${g.src ? " · 출처 " + g.src : ""}</div><div class="wrap"><table><thead><tr><th class="lbl">월</th>${years.map(y => `<th>${y}</th>`).join("")}</tr></thead><tbody>`;
+      for (let m = 1; m <= 12; m++) h += `<tr><td class="lbl">${m}</td>${years.map(y => { const has = y * 100 + m <= ly * 100 + lm; return `<td class="${y === ly && m === lm ? "latest" : ""}${has ? "" : " na"}">${has ? usdM(s[y]?.[m] || 0) : ""}</td>`; }).join("")}</tr>`;
+      h += `<tr class="gap"><td colspan="${years.length + 1}"></td></tr><tr class="sum"><td class="lbl">Total</td>${years.map(y => `<td>${usdM(yrSum(g.monthly, y))}</td>`).join("")}</tr>`;
+      h += `<tr class="ytd"><td class="lbl">${lm}M</td>${years.map(y => `<td>${usdM(yrSum(g.monthly, y, lm))}</td>`).join("")}</tr>`;
+      h += `<tr><td class="lbl">${lm}M YoY</td>${years.map(y => { const a = yrSum(g.monthly, y, lm), b = yrSum(g.monthly, y - 1, lm); return yoyTd(b ? a / b - 1 : null); }).join("")}</tr>`;
+      h += `<tr><td class="lbl">비중</td>${years.map(y => `<td>${pct(yrSum(g.monthly, y) / yrSum(tot.monthly, y))}</td>`).join("")}</tr></tbody></table></div>`;
+      tbl.innerHTML = h;
+    }
+  };
+  main.querySelectorAll(".tabs button").forEach(b => b.onclick = () => render(b.dataset.t));
+  render("cmp");
+
+  charts.forEach(x => x.destroy()); charts = [];
+  document.getElementById("h1").textContent = `월별 사우디향 HS 300249 수출 (백만 USD, 수출국별 누적)`;
+  charts.push(new Chart(document.getElementById("c1"), {
+    type: "bar",
+    data: { labels: months.map(m => m.replace("-", "").slice(2)), datasets: groups.map(g => ({ label: g.name, backgroundColor: SA_COL[g.id] || "#999", data: months.map(m => (g.monthly[m] || 0) / 1e6) })) },
+    options: { scales: { x: { stacked: true }, y: { stacked: true } }, plugins: { tooltip: { mode: "index", callbacks: { label: x => `${x.dataset.label}: $${x.raw.toFixed(2)}M`, footer: xs => `합계: $${xs.reduce((a, x) => a + x.raw, 0).toFixed(2)}M` } } } }
+  }));
+  const roll = g => months.map((m, i) => i < 11 ? null : months.slice(i - 11, i + 1).reduce((a, k) => a + (g.monthly[k] || 0), 0) / 1e6);
+  document.getElementById("h2").textContent = `최근 12개월 누적 (백만 USD, 월별 이동합계) · EU 합계 vs 한국`;
+  charts.push(new Chart(document.getElementById("c2"), {
+    type: "line",
+    data: { labels: months.slice(11).map(m => m.replace("-", "").slice(2)), datasets: [eu, ...groups].filter(g => ["EU", "KR", "DE", "FR", "DK"].includes(g.id)).map(g => ({ label: g.name, data: roll(g).slice(11), borderColor: SA_COL[g.id], backgroundColor: SA_COL[g.id], pointRadius: 0, borderWidth: ["EU", "KR"].includes(g.id) ? 3 : 1.5, tension: .2 })) },
+    options: { plugins: { tooltip: { mode: "index", intersect: false, callbacks: { label: x => `${x.dataset.label}: $${x.raw?.toFixed(1)}M` } } } }
+  }));
 }
 
 // ---- 외국인 의료소비 (한국관광 데이터랩 · 의료관광 현황) ----

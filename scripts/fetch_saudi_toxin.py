@@ -16,7 +16,7 @@ EU = ["AT", "BE", "BG", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GR", "H
       "LT", "LU", "LV", "MT", "NL", "PL", "PT", "RO", "SE", "SI", "SK"]
 NAMES = {"NL": "네덜란드", "IE": "아일랜드", "DE": "독일", "FR": "프랑스", "DK": "덴마크", "BE": "벨기에",
          "ES": "스페인", "IT": "이탈리아", "AT": "오스트리아", "SE": "스웨덴", "KR": "한국", "US": "미국",
-         "GB": "영국", "CH": "스위스", "JP": "일본", "CN": "중국"}
+         "GB": "영국", "CH": "스위스", "JP": "일본", "CN": "중국", "CZ": "체코", "PL": "폴란드", "HU": "헝가리", "PT": "포르투갈"}
 COMTRADE = {"842": "US", "826": "GB", "756": "CH", "392": "JP", "156": "CN"}
 COMEXT = "https://ec.europa.eu/eurostat/api/comext/dissemination/statistics/1.0/data/DS-045409"
 FXURL = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/ert_bil_eur_m"
@@ -104,6 +104,8 @@ def main():
     for cc, (src, s) in series.items():
         if s:
             latest[src] = max(latest.get(src, ""), max(s))
+    if kr_latest:
+        latest["관세청"] = kr_latest  # 사우디향 0인 달은 행이 없으므로 관세청 전체 최신월 사용
     countries = [{"cc": cc, "name": NAMES.get(cc, cc), "source": src, "monthly": dict(sorted(s.items()))}
                  for cc, (src, s) in series.items() if s]
     countries.sort(key=lambda c: -sum(c["monthly"].values()))
